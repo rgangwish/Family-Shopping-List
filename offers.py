@@ -471,6 +471,8 @@ def source_enabled(name):
 def refresh_catalog(zips=None, force=False):
     """Fetch/refresh the per-postcode catalogs for the current postcodes (skips ones younger than 20 h unless forced)."""
     zips = zips or current_zips()
+    if os.environ.get("SL_NO_BACKGROUND") == "1":     # tests / offline runs: never touch the network
+        print("catalog refresh skipped (SL_NO_BACKGROUND=1)"); return
     for z in zips:
         with _catalog_lock:
             if z in _catalog_building: continue

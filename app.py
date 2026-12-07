@@ -133,7 +133,7 @@ class H(BaseHTTPRequestHandler):
             raw = self.rfile.read(n).decode("utf-8", "replace") or "{}"
         try:
             d = json.loads(raw)
-        except ValueError:
+        except (ValueError, RecursionError):      # RecursionError: deeply nested JSON (Python < 3.12 raises it instead of ValueError)
             raise BadRequest("invalid JSON")
         if not isinstance(d, dict):
             raise BadRequest("expected object")

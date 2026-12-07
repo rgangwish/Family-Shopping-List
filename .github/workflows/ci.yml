@@ -27,7 +27,7 @@ jobs:
           { echo '### Test failures (Python ${{ matrix.python }})'; echo '```'; grep -v '^  ok' test.log | tail -120; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload full test log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: test-log-py${{ matrix.python }}
           path: test.log
