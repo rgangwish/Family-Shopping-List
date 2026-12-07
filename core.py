@@ -2,6 +2,16 @@
 import json, os, re, time, threading, urllib.request, urllib.parse, urllib.error, random
 import math, hmac, hashlib, secrets, html as _html
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+# SL_OFFLINE=1 (implied by SL_NO_BACKGROUND=1, which the test suites set): refuse every outbound HTTP request.
+# Tests must behave the same on a laptop without internet and on a CI runner with it – otherwise real geocoding /
+# routing answers change timings and state mid-test. The app degrades gracefully: features just report "unavailable".
+if os.environ.get("SL_OFFLINE") == "1" or os.environ.get("SL_NO_BACKGROUND") == "1":
+    class _OfflineHandler(urllib.request.BaseHandler):
+        handler_order = 100
+        def http_open(self, req): raise urllib.error.URLError("offline mode (SL_OFFLINE=1): outbound HTTP disabled")
+        https_open = http_open
+    urllib.request.install_opener(urllib.request.build_opener(_OfflineHandler))
 DEMO = os.environ.get("DEMO") == "1"      # DEMO=1: throwaway data folder, sample list + fake catalog, no PIN, no network jobs
 # All mutable state (profiles/, backups/, catalog/, .secret, sessions.json, access.json, access.log) lives under DATA_ROOT:
 # next to app.py by default, DATA_DIR=/data in Docker, demo_data/ in DEMO mode.
