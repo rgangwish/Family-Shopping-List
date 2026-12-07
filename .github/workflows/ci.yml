@@ -6,11 +6,12 @@ jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python: ["3.10", "3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
       - name: Syntax check
@@ -21,7 +22,15 @@ jobs:
           python tests/run_all.py 2>&1 | tee test.log | grep -v '^  ok'
       - name: Show failures
         if: failure()
-        run: grep -n -B3 -A15 'FAIL\|Traceback\|Error' test.log | tail -150
+        run: |
+          grep -n -B3 -A15 'FAIL\|Traceback\|Error' test.log | tail -150
+          { echo '### Test failures (Python ${{ matrix.python }})'; echo '```'; grep -v '^  ok' test.log | tail -120; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload full test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-log-py${{ matrix.python }}
+          path: test.log
       - name: Docker image builds
         if: matrix.python == '3.12'
         run: docker build -t einkaufsliste:ci .

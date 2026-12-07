@@ -39,7 +39,7 @@ def make_sandbox():
             shutil.copy(src, app)
         elif fn in ("index.html", "README.md", "plz.csv", "mg_categories.json", "manifest.webmanifest"):
             shutil.copy(src, app)
-        elif fn in ("static", "vendor", "catalog"):
+        elif fn in ("static", "vendor", "catalog", "data"):
             shutil.copytree(src, os.path.join(app, fn), ignore=shutil.ignore_patterns("__pycache__"))
     # fresh, minimal household data (never the real profiles)
     os.makedirs(os.path.join(app, "profiles", "home"))
