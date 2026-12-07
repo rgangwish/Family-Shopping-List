@@ -1,0 +1,25 @@
+[Unit]
+Description=Einkaufsliste (family shopping list)
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=einkauf
+Group=einkauf
+WorkingDirectory=/opt/einkaufsliste/shopping
+EnvironmentFile=/etc/einkaufsliste.env
+ExecStart=/usr/bin/python3 /opt/einkaufsliste/shopping/app.py
+Restart=always
+RestartSec=5
+# Low priority: the netbook stays responsive even while the catalogue refreshes
+Nice=10
+# Hardening (the app only needs to read its own folder and write profiles/, backups/, catalog/)
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/einkaufsliste/shopping
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

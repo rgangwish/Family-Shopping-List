@@ -1,0 +1,13 @@
+profiles/
+profiles.json
+backups/
+catalog/
+.secret
+sessions.json
+access.json
+access.log*
+demo_data/
+__pycache__/
+tests/__pycache__/
+*.corrupt
+windows/pin.txt

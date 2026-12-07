@@ -1,0 +1,19 @@
+# household data – never commit
+profiles/
+profiles.json
+backups/
+catalog/
+demo_data/
+data/
+.secret
+.pin
+sessions.json
+access.json
+access.log*
+*.corrupt
+windows/pin.txt
+*.tmp
+
+# python
+__pycache__/
+*.pyc

@@ -1,0 +1,9 @@
+[Unit]
+Description=Einkaufsliste – copy backups/ to an off-device target (BACKUP_TARGET in /etc/einkaufsliste.env)
+After=network-online.target tailscaled.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/einkaufsliste.env
+ExecStart=/usr/local/bin/einkaufsliste-offsite-backup
+Nice=15
