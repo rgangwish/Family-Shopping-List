@@ -16,7 +16,12 @@ jobs:
       - name: Syntax check
         run: python -m compileall -q .
       - name: Run test suites
-        run: python tests/run_all.py
+        run: |
+          set -o pipefail
+          python tests/run_all.py 2>&1 | tee test.log | grep -v '^  ok'
+      - name: Show failures
+        if: failure()
+        run: grep -n -B3 -A15 'FAIL\|Traceback\|Error' test.log | tail -150
       - name: Docker image builds
         if: matrix.python == '3.12'
         run: docker build -t einkaufsliste:ci .

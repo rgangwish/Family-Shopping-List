@@ -4,7 +4,6 @@ profiles.json
 backups/
 catalog/
 demo_data/
-data/
 .secret
 .pin
 sessions.json
