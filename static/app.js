@@ -790,6 +790,7 @@ applyLang();
 go(localStorage.getItem('tab')||'list');
 load().then(()=>{if(!localStorage.getItem('tab')&&items.some(i=>i.checked))go('plan');}).catch(e=>{console.error(e);
   const box=document.createElement('div');box.className='card';box.style.cssText='border-color:#f59e0b;background:#fef3c7;color:#111';
-  box.innerHTML=`<b>⚠️ ${lang==='de'?'Diese Seite läuft nicht im App-Server':'This page is not running inside the app server'}</b><br><span class="sm">${lang==='de'?'Öffne die Live-Vorschau „Shopping list“ (Port 8000) – nicht die Datei index.html.':'Open the live preview “Shopping list” (port 8000) – not the file index.html.'} (${esc(e.message)})</span>`;
+  box.innerHTML=`<b>⚠️ ${lang==='de'?'Server gerade nicht erreichbar':'Can’t reach the server right now'}</b><br><span class="sm">${lang==='de'?'Neuer Versuch in 10 s … (Netbook/Tailscale prüfen, falls es nicht wiederkommt)':'Retrying in 10 s … (check the netbook / Tailscale if it does not come back)'} <span class="mut">(${esc(e.message)})</span></span>`;
+  setTimeout(()=>load().then(()=>{box.remove();renderAll();}).catch(()=>location.reload()),10000);
   document.querySelector('main').prepend(box);});
 loadRecipes();
