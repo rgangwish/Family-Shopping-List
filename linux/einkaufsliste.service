@@ -1,4 +1,4 @@
-[Unit]
+﻿[Unit]
 Description=Einkaufsliste (family shopping list)
 After=network-online.target tailscaled.service
 Wants=network-online.target
@@ -9,6 +9,8 @@ User=einkauf
 Group=einkauf
 WorkingDirectory=/opt/einkaufsliste/shopping
 EnvironmentFile=/etc/einkaufsliste.env
+# unbuffered: the app's messages (weekly fetch, errors) must reach journalctl immediately, not when a buffer fills
+Environment=PYTHONUNBUFFERED=1
 ExecStart=/usr/bin/python3 /opt/einkaufsliste/shopping/app.py
 Restart=always
 RestartSec=5
