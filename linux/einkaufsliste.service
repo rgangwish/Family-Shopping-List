@@ -1,4 +1,4 @@
-﻿[Unit]
+[Unit]
 Description=Einkaufsliste (family shopping list)
 After=network-online.target tailscaled.service
 Wants=network-online.target
