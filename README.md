@@ -109,14 +109,19 @@ respect the sources' terms and keep the request volume low. Do not put it on the
 
 ## Security model
 
-- One shared family PIN → HMAC session token (cookie + header); per-profile PINs for other households.
-- All mutations require a custom header (CSRF), bodies are size-capped, every field is validated server-side.
+- One shared family PIN → per-device session token (cookie + header), revocable in *Settings → Signed-in devices*; *Sign out* revokes it server-side. Per-profile PINs for other households, enforced on every HTTP method.
+- All mutations are real `POST`s with a JSON body and require a custom header (CSRF); bodies are size-capped, every field is validated server-side. PINs never travel in a URL.
+- Mutations are serialised (one read-modify-write at a time), so two phones adding items in the same instant never lose one.
+- Untrusted strings are never interpolated into inline JavaScript; the static test suite enforces this.
 - Brute-force lock-out after 5 failed PINs (per client and global); no PINs or payloads in logs.
 - CSP, `nosniff`, `frame-ancestors 'self'`, no third-party scripts; static files are served from an allow-list.
 - Recipe importer refuses loopback/link-local/private targets and non-http(s) schemes.
 - Designed for a private network (LAN / Tailscale). Internet exposure only via Tailscale Funnel + `SL_INVITE_ONLY=1`.
 
-Found something? Open an issue — this is maintained in spare time, but security reports get priority.
+- Trust model: whoever holds the **family PIN is the household administrator** (can back up all its profiles, manage members and devices). Member PINs give privacy between members, not from the administrator.
+- Offline cache (service worker) holds only an allowlist of read-only endpoints, keyed per session identity; sign-out purges it.
+
+v41 is a hardening release after an external code review (`docs/RELEASE_v41.md`, which also lists the v42 backlog). Found something? See `SECURITY.md` — reports get priority.
 
 ## Docker
 

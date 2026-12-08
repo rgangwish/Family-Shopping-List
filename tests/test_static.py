@@ -61,5 +61,17 @@ if m:
 else:
     print("  skip i18n (dictionary not found)")
 
+
+
+# SEC-02: never interpolate data into JavaScript inside on*="" attributes – HTML-escaping does not protect that context.
+import re as _re
+_js = open(os.path.join(os.path.dirname(__file__), "..", "static", "app.js"), encoding="utf-8").read()
+_bad = _re.findall(r'on[a-z]+="[^"]*\'\$\{[^"]*"', _js)
+check("SEC-02: no data interpolated into inline event handlers", not _bad, str(_bad[:3]))
+_app = open(os.path.join(os.path.dirname(__file__), "..", "app.py"), encoding="utf-8").read()
+check("SEC-03A: no GET login form", "method=get action=/login" not in _app and 'q.get("pin")' not in _app)
+_sw = open(os.path.join(os.path.dirname(__file__), "..", "static", "sw.js"), encoding="utf-8").read()
+check("SEC-07A: service worker uses an allowlist + identity-scoped keys", "OFFLINE_OK" in _sw and "ident(e.request)" in _sw and "webmanifest" not in _sw.split("const SHELL")[1].split("\n")[0])
+check("SEC-22: no GET tunnel left anywhere", "GET_TUNNEL" not in _app and "?data=" not in _js)
 print(("ALL GOOD" if not fails else "FAILED: " + ", ".join(fails)))
 sys.exit(1 if fails else 0)

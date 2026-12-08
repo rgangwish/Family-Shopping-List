@@ -84,6 +84,15 @@ Artikel hinzufügen → „Scannen“: Kamera auf den Strichcode halten (Chrome/
 eingebauten Scanner), Produktname/Größe kommen aus Open Food Facts; unbekannte Codes können manuell
 eingetippt oder als „EAN …“ übernommen werden.
 
+## v41 (Dez 2026) – Sicherheits-Update nach externem Code-Review
+- Mitglieds-PIN wird auch bei POST geprüft; unbekannte Profil-ID → 404 statt stillem Rückfall.
+- Alle Änderungen als echte POST-Requests; GET-Tunnel und GET-Login-Formular entfernt – PIN steht nie in einer URL.
+- Keine Daten mehr in `onclick`-Handlern (XSS-Härtung), statischer Test verhindert Rückfall.
+- „Abmelden“ widerruft die Geräte-Session serverseitig (Header + Cookie); offline wird es vor dem App-Start nachgeholt.
+- Schreibzugriffe seriell – zwei Handys gleichzeitig verlieren keinen Artikel.
+- Service Worker: Allowlist, Cache pro Server-Session-ID, Manifest/Einladungsseiten `no-store`.
+- Details und v42-Backlog: `docs/RELEASE_v41.md`.
+
 ## Neu (Nov 2026)
 - **Wieder drauf?** – Leiste über der Liste schlägt regelmäßig gekaufte Artikel vor, die wieder fällig sind (aus der Historie).
 - **Preisgedächtnis** – `profiles/<id>/prices.json`; Liste zeigt „▼ Tiefstpreis seit N Wochen“, geschätzte Normalpreise werden nach 3 Käufen durch den Median der echten Preise ersetzt.

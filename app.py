@@ -11,6 +11,7 @@ from core import _ctx, _health_lock, _lock, _prof_lock, _search_lock
 from offers import *
 from offers import _route_profile
 import sessions
+import core
 from shops import shops_view, add_shop, update_shop, delete_shop, list_shops, suggestions_for, SHOP_CATS
 from setup_page import setup_html
 import invites
@@ -84,7 +85,8 @@ def _asset_hash(name):
 
 
 HTML = (open(os.path.join(HERE, "index.html"), encoding="utf-8").read()
-        .replace("{{CSS}}", _asset_hash("app.css")).replace("{{JS}}", _asset_hash("app.js")))
+        .replace("{{CSS}}", _asset_hash("app.css")).replace("{{JS}}", _asset_hash("app.js"))
+)
 
 
 class H(BaseHTTPRequestHandler):
@@ -120,17 +122,13 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(b)
 
     def _body(self):
-        if self.command == "GET":
-            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query, max_num_fields=5)
-            raw = q.get("data", ["{}"])[0]
-            if len(raw) > 8192:
-                raise BadRequest("request too large")
-        else:
-            try: n = int(self.headers.get("Content-Length") or 0)
-            except ValueError: raise BadRequest("bad Content-Length")
-            if n < 0 or n > MAX_BODY:
-                raise BadRequest("request too large")
-            raw = self.rfile.read(n).decode("utf-8", "replace") or "{}"
+        if self.command != "POST":
+            raise BadRequest("use POST")            # v41: mutations are POST only – no GET ?data= tunnel any more
+        try: n = int(self.headers.get("Content-Length") or 0)
+        except ValueError: raise BadRequest("bad Content-Length")
+        if n < 0 or n > MAX_BODY:
+            raise BadRequest("request too large")
+        raw = self.rfile.read(n).decode("utf-8", "replace") or "{}"
         try:
             d = json.loads(raw)
         except (ValueError, RecursionError):      # RecursionError: deeply nested JSON (Python < 3.12 raises it instead of ValueError)
@@ -222,7 +220,7 @@ class H(BaseHTTPRequestHandler):
                 raw = json.dumps(m).encode()
             except ValueError:
                 pass
-        b, extra = self._gz(raw, {"Cache-Control": "no-cache"})
+        b, extra = self._gz(raw, {"Cache-Control": "private, no-store"})
         self.send_response(200); self._headers("application/manifest+json", len(b), extra); self.end_headers(); self.wfile.write(b)
 
     def _invite_page(self, u, new_code=None):
@@ -231,7 +229,7 @@ class H(BaseHTTPRequestHandler):
         q = urllib.parse.parse_qs(u.query, max_num_fields=3)
         lang = (q.get("lang") or ["de"])[0]
         code = new_code or (q.get("show") or [None])[0]
-        b, extra = self._gz(invite_html(self._base_url(), invites.overview(), code, lang, invites.invite_only()).encode(), {"Cache-Control": "no-cache"})
+        b, extra = self._gz(invite_html(self._base_url(), invites.overview(), code, lang, invites.invite_only()).encode(), {"Cache-Control": "private, no-store"})
         self.send_response(200); self._headers("text/html; charset=utf-8", len(b), extra); self.end_headers(); self.wfile.write(b)
 
     def _tokens(self):
@@ -303,8 +301,11 @@ class H(BaseHTTPRequestHandler):
         return False
 
     def _token(self):
-        """Session token presented by this request (header first, then cookie)."""
-        return self.headers.get("X-Session", "") or self._cookie_val("sl_session")
+        """The session token that actually authenticates this request: the first *valid* one of header, cookie (SEC-23)."""
+        toks = [t for t in (self.headers.get("X-Session", ""), self._cookie_val("sl_session")) if t]
+        for t in toks:
+            if sessions.check(t): return t
+        return toks[0] if toks else ""
 
     def _authed(self):
         if not APP_PIN:
@@ -321,7 +322,7 @@ class H(BaseHTTPRequestHandler):
         msg = "<p style='color:#b00'>Falsche PIN / wrong PIN</p>" if wrong else ""
         b = f"""<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>Einkaufsliste – PIN</title><body style="font-family:system-ui;background:#f6f7f4;display:flex;justify-content:center;padding-top:15vh">
-<form method=get action=/login style="background:#fff;padding:24px;border-radius:12px;border:1px solid #ddd;text-align:center">
+<form method=post action=/login style="background:#fff;padding:24px;border-radius:12px;border:1px solid #ddd;text-align:center">
 <h2 style="margin:0 0 12px">🛒 Einkaufsliste</h2>{msg}<input name=pin type=password inputmode=numeric autofocus placeholder="PIN" style="font-size:18px;padding:8px;width:160px;text-align:center">
 <br><button style="margin-top:10px;padding:8px 16px;font-size:16px;background:#2f7d4a;color:#fff;border:0;border-radius:8px">OK</button></form>""".encode()
         self.send_response(401 if wrong else 200)
@@ -343,38 +344,12 @@ class H(BaseHTTPRequestHandler):
             self.send_response(200); self._headers("text/html; charset=utf-8", len(b)); self.end_headers(); self.wfile.write(b); return
         if p == "/static/manifest.webmanifest":
             return self._manifest()
-        if p == "/login" and APP_PIN:
-            if self._throttled(): return
-            q = urllib.parse.parse_qs(u.query, max_num_fields=3)
-            pin = (q.get("pin") or [""])[0]
-            if hmac.compare_digest(pin, APP_PIN):
-                auth_ok(self._client()); self._new_token = sessions.mint(self.headers.get("User-Agent", ""))
-                self.send_response(303)
-                self.send_header("Location", "/")
-                self.send_header("Set-Cookie", self._cookie())
-                self.end_headers(); return
-            auth_fail(self._client()); auth_fail("*global*"); time.sleep(1.0)
-            return self._login_page(wrong=True)
+        if p == "/login":                      # credentials are never read from a URL (SEC-03A); the form posts
+            return self._login_page() if APP_PIN and not self._authed() else self._redirect("/")
         if p == "/api/login" and APP_PIN:
-            if self._throttled(): return
-            q = urllib.parse.parse_qs(u.query, max_num_fields=3)
-            try:
-                pin = str(json.loads((q.get("data") or ["{}"])[0]).get("pin", ""))[:64]
-            except ValueError:
-                pin = ""
-            if hmac.compare_digest(pin, APP_PIN):
-                auth_ok(self._client()); self._new_token = sessions.mint(self.headers.get("User-Agent", ""))
-                b = json.dumps({"token": self._new_token}).encode()
-                self.send_response(200)
-                self._headers("application/json; charset=utf-8", len(b), {"Set-Cookie": self._cookie()})
-                self.end_headers(); self.wfile.write(b); return
-            auth_fail(self._client()); auth_fail("*global*"); time.sleep(1.0)
-            return self._json({"error": "wrong PIN"}, 401)
+            return self._json({"error": "use POST"}, 405)
         if p == "/api/auth":
-            r = {"pin_required": bool(APP_PIN), "ok": self._authed()}
-            if r["ok"] and APP_PIN and not sessions.sid_of(self._token()):    # pre-v40 shared token -> upgrade this device
-                r["token"] = sessions.mint(self.headers.get("User-Agent", ""))
-            return self._json(r)
+            return self._api_auth()
         if p == "/api/devices" and "data=" not in (u.query or ""):
             if not self._authed(): return self._json({"error": "PIN required"}, 401)
             tok = self._token()
@@ -418,6 +393,7 @@ class H(BaseHTTPRequestHandler):
             if p.startswith("/api/"):
                 return self._json({"error": "PIN required"}, 401)
             # serve the app anyway – it shows its own PIN overlay (works inside iframes without cookies)
+        if self._authed() and self._unknown_profile(p): return
         if p.startswith("/api/") and p not in ("/api/profiles", "/api/auth", "/api/login") and self._authed():
             why = self._profile_locked()
             if why:
@@ -425,7 +401,7 @@ class H(BaseHTTPRequestHandler):
                 return self._json({"error": "profile locked", "locked": current_profile(), "why": why,
                                    "family": family_id(pr) if why == "family" else ""}, 423)
         if "data=" in (u.query or "") and p.startswith("/api/"):
-            return self._safe(self._post)    # mutations tunnelled over GET (preview proxy blocks POST)
+            return self._json({"error": "use POST"}, 405)     # the pre-v41 GET tunnel is gone for good (SEC-22)
         if p == "/":
             b, extra = self._gz(HTML.encode())
             self.send_response(200)
@@ -528,9 +504,61 @@ class H(BaseHTTPRequestHandler):
                 self.end_headers(); return
             auth_fail(self._client()); auth_fail("*global*"); time.sleep(1.0)                       # slow down guessing
             return self._login_page(wrong=True)
+        if p == "/api/login" and APP_PIN:
+            return self._api_login()
+        if p == "/api/auth":
+            return self._api_auth()
         if not self._authed():
             return self._json({"error": "PIN required"}, 401)
-        return self._safe(self._post)
+        if self._unknown_profile(p): return
+        if p == "/api/logout":
+            for tok in {self.headers.get("X-Session", ""), self._cookie_val("sl_session")}:   # header and cookie may differ – kill both
+                sid = sessions.sid_of(tok)
+                if sid: sessions.revoke(sid)
+            b = json.dumps({"ok": True}).encode(); self.send_response(200)
+            ss = "None; Secure" if self._https() else "Lax"
+            self._headers("application/json; charset=utf-8", len(b), {"Set-Cookie": f"sl_session=; Path=/; Max-Age=0; HttpOnly; SameSite={ss}"})
+            self.end_headers(); self.wfile.write(b); return
+        if p.startswith("/api/") and p != "/api/profiles":      # same member-PIN gate as GET (SEC-01)
+            why = self._profile_locked()
+            if why:
+                prs = load_profiles(); pr = next((x for x in prs if x["id"] == current_profile()), None)
+                return self._json({"error": "profile locked", "locked": current_profile(), "why": why,
+                                   "family": family_id(pr) if why == "family" else ""}, 423)
+        return self._safe(self._post_locked)
+
+    def _post_locked(self):
+        with core._write_lock:          # whole read-modify-write is one transaction (CODE-01)
+            return self._post()
+
+    def _redirect(self, to):
+        self.send_response(303); self.send_header("Location", to); self.end_headers()
+
+    def _unknown_profile(self, p):
+        """SEC-15: an X-Profile that does not exist must not silently fall back to the first profile."""
+        want = re.sub(r"[^a-z0-9_-]", "", self.headers.get("X-Profile", ""))[:40]
+        if want and p.startswith("/api/") and p not in ("/api/profiles", "/api/auth", "/api/login", "/api/logout", "/api/devices") and want not in profile_ids():
+            self._json({"error": "unknown profile", "profile": want}, 404); return True
+        return False
+
+    def _api_login(self):
+        if self._throttled(): return
+        try: pin = str(self._body().get("pin", ""))[:64]
+        except BadRequest: pin = ""
+        if hmac.compare_digest(pin, APP_PIN):
+            auth_ok(self._client()); self._new_token = sessions.mint(self.headers.get("User-Agent", ""))
+            b = json.dumps({"token": self._new_token}).encode()
+            self.send_response(200)
+            self._headers("application/json; charset=utf-8", len(b), {"Set-Cookie": self._cookie()})
+            self.end_headers(); self.wfile.write(b); return
+        auth_fail(self._client()); auth_fail("*global*"); time.sleep(1.0)
+        return self._json({"error": "wrong PIN"}, 401)
+
+    def _api_auth(self):
+        r = {"pin_required": bool(APP_PIN), "ok": self._authed()}
+        if r["ok"] and APP_PIN and not sessions.sid_of(self._token()):    # pre-v40 shared token -> upgrade this device
+            r["token"] = sessions.mint(self.headers.get("User-Agent", ""))
+        return self._json(r)
 
     def _post(self):
         p = urllib.parse.urlparse(self.path).path
@@ -596,7 +624,7 @@ class H(BaseHTTPRequestHandler):
                         def setup(pid=pid, zips=zips):   # slow parts (OSM lookup, offer search) run in the background
                             set_profile(pid)
                             try:
-                                st2 = load_settings(); st2.setdefault("travel", {})[zips] = build_travel_profile(zips); save_settings(st2)
+                                tp = build_travel_profile(zips); core.update_settings(lambda s: s.setdefault("travel", {}).__setitem__(zips, tp))
                             except Exception as e: print("profile travel build failed:", e)
                             try: run_price_search(load_items())
                             except Exception as e: print("profile first search failed:", e)
@@ -734,11 +762,13 @@ class H(BaseHTTPRequestHandler):
                 bg(refresh_catalog, [first])
                 if not st.get("home_zips"): st["home_zips"] = z          # first postcode ever entered = home
                 if first not in st.get("travel", {}):
-                    try:
-                        st.setdefault("travel", {})[first] = build_travel_profile(first)
-                        st["travel"] = dict(list(st["travel"].items())[-12:])   # keep the last 12 places
-                    except Exception as e:
-                        print("travel profile failed:", e)
+                    def _travel_job(z=first):
+                        try:
+                            tp = build_travel_profile(z)
+                            def put(s): s.setdefault("travel", {})[z] = tp; s["travel"] = dict(list(s["travel"].items())[-12:])   # keep the last 12 places
+                            core.update_settings(put)
+                        except Exception as e: print("travel profile failed:", e)
+                    bg(_travel_job)
             if "radius" in d:
                 km = int(d["radius"]) if str(d["radius"]).isdigit() else 0
                 if km not in (0, 15, 25, 40): raise BadRequest("radius must be 0/15/25/40")
@@ -1008,7 +1038,7 @@ if __name__ == "__main__":
     if DEMO:
         import demo; demo.seed(); os.environ["SL_NO_BACKGROUND"] = "1"
         print("DEMO MODE: sample household in demo_data/ (delete the folder to reset), no PIN, no network jobs")
-    print(f"Einkaufsliste on http://0.0.0.0:{port}" + ("  [PIN protected]" if APP_PIN else "  [no PIN – set APP_PIN=1234 to require one]"))
+    print(f"Einkaufsliste on http://0.0.0.0:{port}" + ("  [PIN protected]" if APP_PIN else "  [WARNING: no PIN – anyone on the network can edit. Set APP_PIN=1234]"))
     if os.environ.get("SL_NO_BACKGROUND") != "1":     # tests start the server without network jobs
         threading.Thread(target=scheduler, daemon=True).start()
         threading.Thread(target=nightly_backup, daemon=True).start()

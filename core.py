@@ -19,6 +19,7 @@ DATA_ROOT = os.path.join(HERE, "demo_data") if DEMO else (os.environ.get("DATA_D
 os.makedirs(DATA_ROOT, exist_ok=True)
 _lock = threading.RLock()         # file reads/writes (re-entrant: callers may already hold it)
 _search_lock = threading.Lock()   # only one offer refresh at a time
+_write_lock = threading.RLock()   # one mutation (read-modify-write of items/settings) at a time – two phones adding at once must not lose an item
 
 
 def write_json(path, obj, **kw):
@@ -330,7 +331,7 @@ CACHE_FILE = "offers_cache.json"
 # small villages – add the towns you actually drive to).
 DEFAULT_ZIPS = ",".join(z for z in re.split(r"[,\s;]+", os.environ.get("HOME_ZIPS", os.environ.get("ZIPS", ""))) if re.fullmatch(r"\d{5}", z))
 SETTINGS_FILE = "settings.json"
-APP_VERSION = "40"
+APP_VERSION = "41"
 
 
 def load_settings():
@@ -349,6 +350,11 @@ def first_zip():
     z = current_zips()
     return z[0] if z else ""
 
+
+def update_settings(fn):
+    """Atomic read-modify-write of the current profile's settings: fn(st) mutates in place. Use this from background tasks."""
+    with _write_lock:
+        st = load_settings(); fn(st); save_settings(st); return st
 
 def save_settings(st):
     write_json(P(SETTINGS_FILE), st, indent=1)

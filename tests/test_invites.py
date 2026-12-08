@@ -17,7 +17,9 @@ def check(name, cond, info=""):
 def req(base, path, headers=None, method="GET", data=None, cookies=None):
     h = dict(headers or {})
     if cookies: h["Cookie"] = "; ".join(f"{k}={v}" for k, v in cookies.items())
-    if data is not None:
+    if isinstance(data, dict) and path.startswith("/api/"):
+        data = json.dumps(data).encode(); h["Content-Type"] = "application/json"
+    elif data is not None:
         data = urllib.parse.urlencode(data).encode(); h["Content-Type"] = "application/x-www-form-urlencoded"
     r = urllib.request.Request(base + path, headers=h, method=method, data=data)
     try:
@@ -60,7 +62,7 @@ def main():
 
         print("invite page")
         st, _, body = req(base, "/invite", IN); check("inside /invite without PIN -> login page", st == 200 and b"PIN" in body, st)
-        st, h, body = req(base, "/api/login?data=" + urllib.parse.quote(json.dumps({"pin": PIN})), IN)
+        st, h, body = req(base, "/api/login", IN, method="POST", data={"pin": PIN})   # form-encoded body, JSON equivalent is accepted too
         sess = setcookies(h).get("sl_session", ""); check("family login sets cookie", bool(sess))
         st, _, body = req(base, "/invite", IN, cookies={"sl_session": sess}); check("inside /invite with PIN -> page", st == 200 and b"/invite" in body, st)
         st, _, body = req(base, "/invite", IN, method="POST", data={"action": "new", "label": "Nachbarn"}, cookies={"sl_session": sess})

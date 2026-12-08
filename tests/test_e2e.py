@@ -104,29 +104,31 @@ def start_server(app, port):
 class Client:
     def __init__(self, base): self.base = base; self.session = ""; self.tokens = {}; self.profile = "home"
 
-    def raw(self, path, headers=None, gz=False):
+    def raw(self, path, headers=None, gz=False, body=None):
         h = {"X-Requested-With": "shopping-list", "X-Profile": self.profile, "X-Session": self.session}
+        if body is not None: h["Content-Type"] = "application/json"
         if self.tokens:
             h["X-Tokens"] = ",".join(f"{k}:{v}" for k, v in self.tokens.items()); h["X-Profile-Token"] = self.tokens.get(self.profile, "")
         if gz: h["Accept-Encoding"] = "gzip"
         h.update(headers or {})
         try:
-            r = urllib.request.urlopen(urllib.request.Request(self.base + path, headers=h), timeout=30)
+            data = json.dumps(body).encode() if body is not None else None
+            r = urllib.request.urlopen(urllib.request.Request(self.base + path, headers=h, data=data, method="POST" if data is not None else "GET"), timeout=30)
             return r.status, r.headers, r.read()
         except urllib.error.HTTPError as e:
             return e.code, e.headers, e.read()
 
-    def get(self, path, **kw):
-        st, hd, b = self.raw(path, **kw)
+    def get(self, path, body=None, **kw):
+        st, hd, b = self.raw(path, body=body, **kw)
         if hd.get("Content-Encoding") == "gzip": b = gzip.decompress(b)
         try: return st, json.loads(b)
         except ValueError: return st, b
 
-    def post(self, path, body, **kw):   # mutations are tunnelled over GET ?data= (same as the app does behind proxies)
-        return self.get(path + "?data=" + urllib.parse.quote(json.dumps(body)), **kw)
+    def post(self, path, body, **kw):   # real POST with a JSON body (the GET ?data= tunnel was removed in v41)
+        return self.get(path, body=body, **kw)
 
     def login(self, pin=PIN, **kw):
-        st, d = self.get("/api/login?data=" + urllib.parse.quote(json.dumps({"pin": pin})), **kw)
+        st, d = self.post("/api/login", {"pin": pin}, **kw)
         if st == 200: self.session = d["token"]
         return st, d
 
@@ -159,7 +161,9 @@ def api_tests(base, app):
     st, items = c.post(f"/api/items/{nid}", {"_delete": True})
     check("delete item", st == 200 and not any(i["id"] == nid for i in items))
     check("item name required", c.post("/api/items", {"name": ""})[0] == 400)
-    check("oversized request rejected", c.get("/api/items?data=" + "x" * 9000)[0] == 400)
+    check("GET ?data= tunnel is gone -> 405 (SEC-03/22)", c.get("/api/items?data=%7B%7D")[0] == 405)
+    check("login via GET refused (PIN never in a URL)", c.get("/api/login?data=%7B%22pin%22%3A%22" + PIN + "%22%7D")[0] == 405)
+    check("oversized request rejected", c.post("/api/items", {"name": "x" * 300000})[0] == 400)
     check("missing X-Requested-With rejected", c.post("/api/items", {"name": "x"}, headers={"X-Requested-With": ""})[0] == 400)
 
     print("\n[catalog / deals]")
@@ -230,6 +234,59 @@ def api_tests(base, app):
     st, r = c2.post("/api/profiles", {"setpin": "lena", "pin": ""})
     check("primary resets member PIN", st == 200 and not next(p for p in r["profiles"] if p["id"] == "lena")["locked"])
 
+    print("\n[v41 security regressions]")
+    st, r = c2.post("/api/profiles", {"setpin": "lena", "pin": "3333"}); check("re-lock member for POST test", st == 200)
+    c7 = Client(base); c7.login(); c7.tokens["home"] = tok_home; c7.profile = "lena"       # family token, but not Lena's PIN
+    st, r = c7.post("/api/items", {"name": "Einbruch"})
+    check("SEC-01: POST to locked member profile -> 423", st == 423 and r.get("why") == "member", str(r))
+    c7.profile = "home"; names = [i["name"] for i in c7.get("/api/items")[1]]; c7.profile = "lena"
+    st, r = c7.post("/api/profiles", {"unlock": "lena", "pin": "3333"}); c7.tokens["lena"] = r.get("token", "")
+    check("POST allowed after member unlock", c7.post("/api/items", {"name": "Kekse"})[0] == 200)
+    check("locked POST wrote nothing", not any(i["name"] == "Einbruch" for i in c7.get("/api/items")[1]))
+    c2.post("/api/profiles", {"setpin": "lena", "pin": ""})
+    c8 = Client(base); c8.login(); tok8 = c8.session; c8.tokens["home"] = tok_home
+    st8, r8 = c8.get("/api/boot"); check("token works before logout", st8 == 200, f"{st8} {r8}")
+    st, hd, b = c8.raw("/api/logout", body={})
+    check("SEC-04: logout answers 200 + expires cookie", st == 200 and "Max-Age=0" in (hd.get("Set-Cookie") or ""), str(hd.get("Set-Cookie")))
+    c8.session = tok8; check("SEC-04: revoked token is dead", c8.get("/api/boot")[0] == 401)
+    import threading
+    cc = Client(base); cc.login(); cc.tokens["home"] = tok_home; cc.profile = "home"
+    before = len(cc.get("/api/items")[1]); errs = []
+    def adder(i):
+        try:
+            st, r = cc.post("/api/items", {"name": f"Parallel {i}"})
+            if st != 200: errs.append(st)
+        except Exception as e: errs.append(str(e))
+    ts = [threading.Thread(target=adder, args=(i,)) for i in range(16)]
+    [t.start() for t in ts]; [t.join() for t in ts]
+    after = cc.get("/api/items")[1]
+    check("CODE-01: 16 parallel adds, none lost", not errs and len(after) == before + 16, f"{errs} {len(after) - before}")
+    check("CODE-01: ids unique", len({i["id"] for i in after}) == len(after))
+    for i in after:
+        if str(i["name"]).startswith("Parallel "): cc.post("/api/items/" + str(i["id"]), {"delete": True})
+
+    st, hd, b = Client(base).raw("/login?pin=" + PIN)
+    check("SEC-03A: GET /login?pin= does not log in", st == 200 and "sl_session" not in (hd.get("Set-Cookie") or "") and b"method=post" in b, str(st))
+    req2 = urllib.request.Request(base + "/login", data=("pin=" + PIN).encode(), method="POST", headers={"Content-Type": "application/x-www-form-urlencoded"})
+    try: urllib.request.urlopen(req2, timeout=30); st = 200
+    except urllib.error.HTTPError as e: st = e.code
+    check("POST /login form still works (303)", st in (200, 303), str(st))
+    cx = Client(base); cx.login(); cx.tokens["home"] = tok_home; cx.profile = "nope-" + str(int(time.time()))
+    st, r = cx.get("/api/boot")
+    check("SEC-15: unknown profile id -> 404, not the first profile", st == 404 and r.get("error") == "unknown profile", str(r))
+    check("SEC-15: POST with unknown profile -> 404", cx.post("/api/items", {"name": "ghost"})[0] == 404)
+    check("SEC-15: /api/profiles still answers (app can recover)", cx.get("/api/profiles")[0] == 200)
+    cy = Client(base); cy.login(); toky = cy.session; cy.tokens["home"] = tok_home
+    cz = Client(base); cz.login(); tokz = cz.session          # second session of the 'same' device, sent as cookie
+    st, hd, b = cy.raw("/api/logout", body={}, headers={"Cookie": "sl_session=" + tokz})
+    cy.session = toky; cz.session = tokz
+    check("SEC-04A: logout revokes header AND cookie session", st == 200 and cy.get("/api/boot")[0] == 401 and cz.get("/api/boot")[0] == 401)
+    cw = Client(base); cw.login(); tokw = cw.session; cw.tokens["home"] = tok_home
+    st, dv = cw.get("/api/devices", headers={"X-Session": "bogus.bogus", "Cookie": "sl_session=" + tokw})
+    check("SEC-23: invalid header + valid cookie -> cookie session is 'current'", st == 200 and any(x["current"] and x["id"] == tokw.split(".")[0] for x in dv["devices"]), str(st))
+    st, hd, b = Client(base).raw("/static/manifest.webmanifest")
+    check("SEC-24: manifest is no-store", "no-store" in (hd.get("Cache-Control") or ""), str(hd.get("Cache-Control")))
+
     print("\n[backup scoping]")
     c4 = Client(base); c4.login(); c4.profile = "oma"          # device that only knows Oma's family
     st, hd, b = c4.raw("/api/backup")
@@ -245,20 +302,24 @@ def api_tests(base, app):
           and not os.path.exists(os.path.join(app, "profiles", "lena")), str(r))
     c4.profile = "oma"; st, r = c4.post("/api/profiles", {"delete": "oma"})
     check("last profile cannot be deleted", st == 400)
+    check("SEC-15: deleted profile id -> 404 (no silent fallback)", c.get("/api/boot")[0] == 404)
+    c.profile = "oma"; c.tokens["oma"] = c4.tokens.get("oma", "")   # the only profile left; Oma's family PIN is known to c4
+    c.tokens.update(c4.tokens)
+    check("boot on remaining profile", c.get("/api/boot")[0] == 200, str(c.get("/api/boot")))
 
     print("\n[brute force protection]")
     c5 = Client(base)
     codes = [c5.login("0001")[0] for _ in range(6)]
     check("6th wrong PIN -> 429", codes[:5] == [401] * 5 and codes[5] == 429, str(codes))
-    st, hd, b = c5.raw("/api/login?data=" + urllib.parse.quote(json.dumps({"pin": PIN})))
+    st, hd, b = c5.raw("/api/login", body={"pin": PIN})
     check("locked out even with right PIN + Retry-After", st == 429 and hd.get("Retry-After"))
-    st, hd, b = c5.raw("/api/login?data=" + urllib.parse.quote(json.dumps({"pin": PIN})), headers={"X-Forwarded-For": "100.64.0.9"})
+    st, hd, b = c5.raw("/api/login", body={"pin": PIN}, headers={"X-Forwarded-For": "100.64.0.9"})
     check("other client (XFF) not affected", st == 200)
 
     print("\n[red-team regressions]")
     codes = []
     for i in range(7):   # rotating the *first* X-Forwarded-For hop must not reset the bucket (only the proxy-appended last hop counts)
-        codes.append(Client(base).get("/api/login?data=" + urllib.parse.quote(json.dumps({"pin": "0002"})), headers={"X-Forwarded-For": f"10.9.9.{i}, 100.64.0.77"})[0])
+        codes.append(Client(base).post("/api/login", {"pin": "0002"}, headers={"X-Forwarded-For": f"10.9.9.{i}, 100.64.0.77"})[0])
     check("XFF first-hop rotation still throttled", 429 in codes, str(codes))
     c6 = Client(base); c6.session = c.session
     st, r = c6.post("/api/profiles", {"unlock": "does-not-exist", "pin": "1"}, headers={"X-Forwarded-For": "100.64.0.78"})
@@ -268,7 +329,10 @@ def api_tests(base, app):
     rs = [c.post("/api/catalog/refresh", {"force": True})[1].get("ok") for _ in range(3)]
     check("forced catalog refresh has a cooldown", rs.count(True) <= 1, str(rs))
     deep = "[" * 3000 + "]" * 3000
-    check("deeply nested JSON -> 400 not 500", c.raw("/api/items?data=" + urllib.parse.quote(deep))[0] == 400)
+    req = urllib.request.Request(base + "/api/items", data=deep.encode(), method="POST", headers={"X-Requested-With": "shopping-list", "X-Session": c.session, "X-Profile": c.profile, "X-Tokens": ",".join(f"{k}:{v}" for k, v in c.tokens.items()), "Content-Type": "application/json"})
+    try: st = urllib.request.urlopen(req, timeout=30).status
+    except urllib.error.HTTPError as e: st = e.code
+    check("deeply nested JSON -> 400 not 500", st == 400, str(st))
     s = socket.create_connection(("127.0.0.1", int(base.rsplit(":", 1)[1])))   # authenticated half-open POST (server waits for the body)
     s.sendall(f"POST /api/items HTTP/1.1\r\nHost: x\r\nX-Requested-With: shopping-list\r\nX-Session: {c.session}\r\nContent-Length: 50\r\n\r\n".encode())
     t0 = time.time(); s.settimeout(20)
@@ -399,6 +463,7 @@ def api_tests(base, app):
 
     print("\n[devices]")
     d1 = Client(base); d1.login(headers={"User-Agent": "PhoneOne/1.0", "X-Forwarded-For": "100.64.0.41"})
+    d1.profile = c.profile; d1.tokens.update(c.tokens)
     d2 = Client(base); d2.login(headers={"User-Agent": "PhoneTwo/1.0", "X-Forwarded-For": "100.64.0.42"})
     st, dv = d1.get("/api/devices")
     check("two logins -> two device sessions", st == 200 and len(dv["devices"]) >= 2 and sum(1 for x in dv["devices"] if x["current"]) == 1, dv)
@@ -470,6 +535,18 @@ def ui_tests(base):
             pg.evaluate("setLang && setLang('en')") if pg.evaluate("typeof setLang") == "function" else None
             check("no JS errors", not errs, str(errs)[:300])
             check("no failed requests after login", not bad, str(bad)[:300])
+            # SEC-19 behavioural: a sign-out that failed offline keeps the app locked and completes when back online
+            tok_ui = pg.evaluate("localStorage.getItem('sl_session')")
+            pg.evaluate("localStorage.setItem('sl_pending_logout', JSON.stringify({t: localStorage.getItem('sl_session'), at: Date.now()}))")
+            pg.route("**/api/**", lambda r: r.abort()); pg.reload(); pg.wait_for_timeout(1200)   # server unreachable (shell still loads, like from the SW cache)
+            check("SEC-19: offline + pending sign-out -> locked PIN screen, no data loaded",
+                  pg.locator("#pinwrap.on").count() == 1 and pg.evaluate("typeof items === 'undefined' || items.length === 0") and "pending" in pg.inner_text("#pinmsg").lower() or "ausstehend" in pg.inner_text("#pinmsg").lower())
+            pg.unroute("**/api/**"); pg.evaluate("window.dispatchEvent(new Event('online'))"); pg.wait_for_timeout(2500)
+            st_ui = urllib.request.Request(base + "/api/devices", headers={"X-Requested-With": "shopping-list", "X-Session": tok_ui})
+            try: code_ui = urllib.request.urlopen(st_ui, timeout=10).status
+            except urllib.error.HTTPError as e: code_ui = e.code
+            check("SEC-19: back online -> session revoked on the server", code_ui == 401, str(code_ui))
+            check("SEC-19: pending flag cleared after completion", pg.evaluate("localStorage.getItem('sl_pending_logout')") is None)
             b.close()
     except Exception as e:
         check("ui suite ran", False, str(e)[:300])
