@@ -480,9 +480,12 @@ def refresh_catalog(zips=None, force=False):
         try:
             cur = read_json(_zip_catalog_path(z), None)
             if cur and not force and time.time() - cur.get("ts", 0) < 20 * 3600: continue
-            _save_zip_catalog(z, tracked("offers", fetch_zip_catalog, z, on_part=lambda offs, part, z=z: _save_zip_catalog(z, offs, part)))
+            offs = tracked("offers", fetch_zip_catalog, z, on_part=lambda offs, part, z=z: _save_zip_catalog(z, offs, part))
+            _save_zip_catalog(z, offs)
             _catalog_errors.pop(z, None)
-            print("catalog", z, "refreshed")
+            per_store = {}
+            for o in offs or []: per_store[o.get("store", "?")] = per_store.get(o.get("store", "?"), 0) + 1
+            print("catalog", z, "refreshed:", len(offs or []), "offers –", ", ".join(f"{k} {v}" for k, v in sorted(per_store.items())) or "no stores")   # v42: per-store line in the journal
         except Exception as e:
             _catalog_errors[z] = str(e)[:120]; _catalog_progress.pop(z, None)
             print("catalog", z, "failed:", e)

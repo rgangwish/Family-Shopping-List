@@ -263,6 +263,7 @@
   <div class="res" id="scanRes"><span class="mut" data-i18n="scanHint">Strichcode in den Rahmen halten …</span></div>
   <form class="man" onsubmit="scanManual(event)"><input id="scanCode" inputmode="numeric" placeholder="EAN manuell eingeben" autocomplete="off"><button class="btn s" type="submit">OK</button></form>
 </div>
+<div class="sheetwrap" id="rcsheet" style="z-index:70" onclick="if(event.target===this)rcClose(null)"><div class="sheet"><div class="sheet-grab"></div><h2 style="margin:0 0 10px" data-i18n="rcTitle">Kassenbon</h2><div id="rcBody"></div></div></div>
 <div id="shop" role="dialog" aria-modal="true">
   <div class="top"><button class="ib" onclick="shopClose()" aria-label="close"><svg class="ic"><use href="#i-x"/></svg></button><h2 id="shopTitle"></h2><span id="shopCount" class="mut sm"></span></div>
   <div class="prog"><i id="shopProg" style="width:0"></i></div>

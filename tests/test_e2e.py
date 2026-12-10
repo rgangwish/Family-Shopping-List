@@ -88,7 +88,7 @@ def free_port():
 
 
 def start_server(app, port):
-    env = dict(os.environ, APP_PIN=PIN, PORT=str(port), SL_NO_BACKGROUND="1", SL_SOCKET_TIMEOUT="3", PYTHONUNBUFFERED="1")
+    env = dict(os.environ, APP_PIN=PIN, PORT=str(port), SL_NO_BACKGROUND="1", SL_SOCKET_TIMEOUT="3", SL_MAX_WORKERS="8", PYTHONUNBUFFERED="1")
     log = open(os.path.join(app, "server.out"), "w")
     proc = subprocess.Popen([sys.executable, "app.py"], cwd=app, env=env, stdout=log, stderr=subprocess.STDOUT)
     for _ in range(100):
@@ -461,6 +461,22 @@ def api_tests(base, app):
     check("source health in meta", isinstance(m.get("source"), dict) and "stale" in m["source"], m.get("source"))
     check("history rejects bad paid", c.post("/api/history", {"stores": [], "paid": "abc", "lines": []})[0] == 400)
 
+    print("\n[receipt scan]")                                   # v42 – OCR itself is covered by tests/test_receipts.py (text fixtures)
+    check("meta reports OCR availability", st == 200 and isinstance(m.get("ocr"), bool), m.get("ocr"))
+    st, r = c.post("/api/receipt", {"photo": "data:text/plain;base64,QUJD", "candidates": []})
+    check("receipt rejects non-image payload", st == 400 or (st == 400 and "tesseract" in str(r)), (st, r))
+    st, r = c.post("/api/receipt", {"photo": "data:image/jpeg;base64," + "QUJD" * 10, "candidates": []})
+    check("receipt rejects tiny image / missing tesseract cleanly", st == 400, (st, r))
+    check("receipt status of unknown job", c.post("/api/receipt/status", {"id": "123"})[1].get("state") == "unknown")
+    check("receipt status needs POST", c.get("/api/receipt/status?id=1")[0] in (405, 404))
+    st, r = c.post("/api/receipt/learn", {"map": {"BIO MESSM.TEE": "Meßmer Tee"}})
+    check("receipt learn stores a mapping", st == 200 and r.get("n", 0) >= 1, r)
+    check("receipt learn rejects non-object", c.post("/api/receipt/learn", {"map": [1, 2]})[0] == 400)
+    big = "data:image/jpeg;base64," + "A" * (1300 * 1024)
+    check("receipt body over 1.2 MB rejected", c.post("/api/receipt", {"photo": big})[0] == 400)
+    st, h = c.post("/api/history", {"stores": ["Edeka"], "paid": 68.73, "receipt": True, "lines": [{"name": "Meßmer Tee", "price": 11.97, "store": "Edeka"}]})
+    check("trip with receipt flag + paid prices saved", st == 200 and h[-1].get("receipt") is True and h[-1]["lines"][0]["price"] == 11.97, h[-1:] if st == 200 else h)
+
     print("\n[devices]")
     d1 = Client(base); d1.login(headers={"User-Agent": "PhoneOne/1.0", "X-Forwarded-For": "100.64.0.41"})
     d1.profile = c.profile; d1.tokens.update(c.tokens)
@@ -476,6 +492,21 @@ def api_tests(base, app):
     check("revoke all -> legacy disabled, own session still works", d1.post("/api/devices", {"all": True})[0] == 200
           and d1.get("/api/devices")[1]["legacy_allowed"] is False and d1.get("/api/boot")[0] == 200)
     check("garbage token rejected", Client(base).get("/api/boot", headers={"X-Session": "abc.def"})[0] == 401)
+
+    print("\n[bounded workers]")                                # v42: 8 worker slots in the test server (SL_MAX_WORKERS)
+    host, port_ = base.replace("http://", "").split(":")
+    bw = Client(base)                                            # unauthenticated – '/' is served without login
+    idle = [socket.create_connection((host, int(port_))) for _ in range(8)]   # 8 half-open connections hold every slot
+    time.sleep(0.3)
+    t0 = time.time()
+    try:
+        st, _ = bw.get("/")
+        check("request while all workers busy -> fast 503 or served after a slot frees", st in (200, 503) and time.time() - t0 < 15, (st, round(time.time() - t0, 1)))
+    except Exception as e:
+        check("request while all workers busy -> fast 503 or served after a slot frees", False, repr(e))
+    for sck in idle: sck.close()
+    time.sleep(0.5)
+    check("workers recover after idle connections close", bw.get("/")[0] == 200)
 
     print("\n[logging]")
     log = open(os.path.join(app, "access.log")).read()

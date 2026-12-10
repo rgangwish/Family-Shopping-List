@@ -58,6 +58,9 @@ then open http://localhost:8000 (sample household, fake catalog, no PIN, nothing
 - **Households** – several profiles (e.g. grandparents in another town) each with their own postcode, list and recipes;
   per-profile PIN; travel mode when you enter another postcode.
 - **Guests** – `/invite` creates 48-hour QR invite links; `/setup` is a phone onboarding page with QR codes.
+- **Receipts** – photograph the till receipt at the end of a trip: local OCR (tesseract, no cloud) reads the lines,
+  they are matched to your list, you confirm on a review screen, and the *paid* prices and the real total go into the
+  price history. The photo is deleted right after reading.
 - **Privacy** – everything stays on your machine. Offline-capable PWA, works over Tailscale (HTTPS, no port forwarding).
 
 ## Quick start
@@ -132,7 +135,7 @@ docker run -d -p 8000:8000 -e APP_PIN=1234 -v einkaufsliste-data:/data einkaufsl
 All mutable data (profiles, backups, catalog, secrets) lives in `/data` (`DATA_DIR`). CI runs the test suites on every push (`.github/workflows/ci.yml`).
 
 ## Operations on a small Linux box
-`linux/install.sh` is idempotent and also sets up: unattended security updates (reboot 04:30 if needed), a weekly reboot (Sun 04:30), and a daily off-device backup timer — put a target in `/etc/einkaufsliste.env`, e.g. `BACKUP_TARGET=user@nas:/backups/einkaufsliste`, `/media/usb/einkaufsliste`, `taildrop:my-laptop` or `rclone:gdrive:einkaufsliste`.
+`linux/install.sh` is idempotent, installs `tesseract-ocr tesseract-ocr-deu python3-pil` for receipt scanning (optional – the button simply disappears without them), restarts the service, and also sets up: unattended security updates (reboot 04:30 if needed), a weekly reboot (Sun 04:30), and a daily off-device backup timer — put a target in `/etc/einkaufsliste.env`, e.g. `BACKUP_TARGET=user@nas:/backups/einkaufsliste`, `/media/usb/einkaufsliste`, `taildrop:my-laptop` or `rclone:gdrive:einkaufsliste`.
 
 ## Tests
 

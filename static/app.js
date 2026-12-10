@@ -19,7 +19,8 @@ const I18N={
   bestOne:'Beste Einzel-Filiale',bestTwo:'Beste 2 Filialen',covers:'deckt',of:'von',items:'Artikeln',drive:'Fahrt',goods:'Waren',total:'Gesamt',incl:'inkl. Fahrt',saving:'Ersparnis',notOnOffer:'Ohne Angebot (überall normal kaufen)',elsewhere:'Dort nicht im Angebot',worth:'2. Filiale lohnt sich auch nach Fahrtkosten',notWorth:'2. Filiale lohnt sich nach Fahrtkosten nicht',details:'Details',alt:'Alternative',commissary:'Commissary',
   name:'Name',query:'Suchbegriff (-wort schließt aus)',size:'Größe',qty:'Anzahl',usual:'Normalpreis €',lastPrice:'Letzter Preis $',estimated:'geschätzt',offers:'Angebote diese Woche',noOffer:'Kein Angebot diese Woche',save:'Speichern',del:'Löschen',confirmDel:'Artikel löschen?',saves:'spart',moveTo:'Kategorie',local:'Deutsche Märkte',
   suggest:'Rezepte vorschlagen',more:'Mehr Vorschläge',migrate:'Zutaten übernehmen',portions:'Portionen',perPortion:'pro Portion',onDeal:'im Angebot',min:'Min',pantry:'Vorrat',firstRun:'Lade Angebote für ~50 Zutaten …',selectedN:'ausgewählt',migrated:'übernommen',noSel:'Rezepte anhaken, dann Zutaten übernehmen.',recipeHint:'Der Rezept-Katalog wird nach den aktuellen Angeboten bewertet. Antippen = Zutaten & Zubereitung, Kreis = diese Woche kochen.',added:'Hinzugefügt',updatedN:'aktualisiert',noOfferStar:'* kein Angebot – Normalpreis',
-  refreshing:'Aktualisiere …',refreshed:'Angebote aktualisiert',refresh:'Jetzt aktualisieren',store:'Filiale',town:'Ort',km:'km einfach'},
+  refreshing:'Aktualisiere …',refreshed:'Angebote aktualisiert',refresh:'Jetzt aktualisieren',store:'Filiale',town:'Ort',km:'km einfach',
+  rcTitle:'Kassenbon',rcScan:'📷 Kassenbon fotografieren',rcTotal:'Nur Summe eingeben',rcSkip:'Ohne Bon speichern',rcHint:'Der Bon wird auf dem eigenen Rechner gelesen (keine Cloud). Das Foto wird danach gelöscht – nur die Zeilen bleiben.',rcHintQuality:'Tipp: Bon flach auf dunklen Untergrund legen, gutes Licht, Foto nah und gerade. Lange Bons: in zwei Fotos (nacheinander scannen).',rcReading:'Bon wird gelesen … das dauert auf dem kleinen Rechner 20–90 Sekunden.',rcStore:'Laden',rcDate:'Datum',rcSum:'Summe laut Bon',rcLines:'Zeilen vom Bon',rcLinesSum:'Summe der Zeilen',rcOk:'✓ stimmt mit dem Bon überein',rcDiff:'weicht vom Bon ab – Zeilen prüfen',rcAssign:'zuordnen …',rcNew:'➕ neu (nicht auf der Liste)',rcIgnore:'ignorieren',rcMore:'Weiteres Foto',rcApply:'Übernehmen',rcNone:'Keine Artikelzeilen erkannt – Foto bitte näher und schärfer aufnehmen.',rcErr:'Bon konnte nicht gelesen werden',rcCheck:'Preis unsicher – bitte prüfen',rcUnread:'Preis nicht lesbar – bitte eintragen',rcNoOcr:'Texterkennung ist auf dem Rechner nicht installiert (sudo apt install tesseract-ocr tesseract-ocr-deu python3-pil).',rcTripSaved:'Einkauf mit Kassenbon gespeichert',rcPlanBtn:'📷 Kassenbon scannen',rcPlanHint:'Bon ohne Einkaufsmodus erfassen – bezahlte Preise landen in der Preis-Historie.',rcMatched:'{n} von {m} Zeilen automatisch zugeordnet',rcTimeout:'Zeitüberschreitung – bitte noch einmal versuchen.',rcDeposit:'Pfand'},
  en:{title:'Shopping list',tabList:'List',tabPlan:'Plan',tabRec:'Recipes',addLocal:'Add item …',addUS:'Add US item …',filter:'Search …',addTitle:'New item',addBtn:'Add',deleted:'deleted',undo:'Undo',swipeHint:'Tap = details · swipe right = buy · swipe left = delete',paidQ:'Receipt total (€)? Leave empty to skip',paid:'paid',planned:'planned',staple:'Staple (pantry item)',staplesTitle:'Out of stock?',stapleHint:'Tap to put the item on the list',shareList:'Share list',aisleHint:'Order of your last trip',devices:'Signed-in devices',devThis:'this device',devLegacy:'Legacy sign-in (pre-v40) – one shared key',devRename:'Rename',devRevoke:'Sign out',devAll:'Sign out all other devices',devAllQ:'Sign out all other devices? They will have to enter the PIN again.',devNameQ:'Name for this device (e.g. “Grandma’s phone”)',devSeen:'last',stale:'Offers are {d} days old – the weekly refresh did not run (Settings › Status).',dealSwipeHint:'Swipe right = pin to top · swipe left = hide',dealHidden:'Ad hidden',dealPinned:'Pinned',dealUnpinned:'Unpinned',dealShowHidden:'{n} hidden – bring back',dealPin:'Pin',dealHide:'Hide',noMatch:'No match',us:'Commissary (US)',
   noneChecked:'Nothing checked – tick what you need this week in the list.',noSearch:'No offers loaded yet – refresh (top right).',
   apply:'Apply',home:'Home',zipHint:'Home = your postcode (several separated by commas, e.g. village + the town you shop in). When travelling just enter another postcode – nearby stores and distances are then worked out for that place automatically.',setHome:'Set as home',homeIs:'Home',setupTitle:'Welcome! Please enter your postcode first.',firstRunHint:'The app then looks up deals, stores and distances around that place (OpenStreetMap, may take 1–2 minutes).',expertBranch:'expert branch (slug from the URL, e.g. wittlich)',about:'About this app',donate:'Support ♥',aboutText:'Private, self-hosted shopping list. Unofficial sources: deals from marktguru and a few retailer pages, maps/addresses © OpenStreetMap contributors (Nominatim/OSRM), barcodes from Open Food Facts (ODbL), fuel prices clever-tanken.de. Prices without guarantee – the shelf always wins.',zipBad:'Enter a 5-digit German postcode.',
@@ -32,7 +33,8 @@ const I18N={
   bestOne:'Best single store',bestTwo:'Best 2 stores',covers:'covers',of:'of',items:'items',drive:'Drive',goods:'Goods',total:'Total',incl:'incl. driving',saving:'Savings',notOnOffer:'Not on offer (buy anywhere)',elsewhere:'Not on offer there',worth:'2nd store is worth it after fuel',notWorth:'2nd store is NOT worth it after fuel',details:'Details',alt:'Alternative',commissary:'Commissary',
   name:'Name',query:'Search term (-word excludes)',size:'Size',qty:'Quantity',usual:'Usual price €',lastPrice:'Last price $',estimated:'estimated',offers:'Offers this week',noOffer:'No offer this week',save:'Save',del:'Delete',confirmDel:'Delete item?',saves:'saves',moveTo:'Category',local:'German stores',
   suggest:'Suggest recipes',more:'More suggestions',migrate:'Add ingredients',portions:'portions',perPortion:'per portion',onDeal:'on offer',min:'min',pantry:'pantry',firstRun:'Fetching deals for ~50 ingredients …',selectedN:'selected',migrated:'added',noSel:'Check recipes, then add their ingredients.',recipeHint:'The recipe catalog is scored against this week\'s deals. Tap = ingredients & method, circle = cooking this week.',added:'Added',updatedN:'updated',noOfferStar:'* no offer – usual price',
-  refreshing:'Refreshing …',refreshed:'Offers refreshed',refresh:'Refresh now',store:'Store',town:'Town',km:'km one way'}
+  refreshing:'Refreshing …',refreshed:'Offers refreshed',refresh:'Refresh now',store:'Store',town:'Town',km:'km one way',
+  rcTitle:'Receipt',rcScan:'📷 Photograph receipt',rcTotal:'Enter total only',rcSkip:'Save without receipt',rcHint:'The receipt is read on your own computer (no cloud). The photo is deleted afterwards – only the lines are kept.',rcHintQuality:'Tip: lay the receipt flat on a dark surface, good light, close and straight. Long receipts: two photos (scan one after the other).',rcReading:'Reading the receipt … takes 20–90 seconds on the little server.',rcStore:'Store',rcDate:'Date',rcSum:'Total on receipt',rcLines:'Receipt lines',rcLinesSum:'Sum of lines',rcOk:'✓ matches the receipt',rcDiff:'differs from the receipt – check the lines',rcAssign:'assign …',rcNew:'➕ new (not on the list)',rcIgnore:'ignore',rcMore:'Another photo',rcApply:'Apply',rcNone:'No item lines recognised – please take a closer, sharper photo.',rcErr:'Receipt could not be read',rcCheck:'Price uncertain – please check',rcUnread:'Price unreadable – please enter',rcNoOcr:'Text recognition is not installed on the server (sudo apt install tesseract-ocr tesseract-ocr-deu python3-pil).',rcTripSaved:'Trip saved with receipt',rcPlanBtn:'📷 Scan receipt',rcPlanHint:'Log a receipt without shopping mode – paid prices go into the price history.',rcMatched:'{n} of {m} lines matched automatically',rcTimeout:'Timed out – please try again.',rcDeposit:'deposit'}
 };
 let lang=localStorage.getItem('lang')||'de';
 const t=k=>(I18N[lang][k]??I18N.de[k]??k);
@@ -534,11 +536,15 @@ async function shopFinish(){
   const clear=confirm(t('finishQ').replace('{n}',done.length));
   const b=$('#shopDone');b.disabled=true;
   try{
-    const planned=done.filter(l=>l.cur!=='USD').reduce((a,l)=>a+(l.price||0),0);const pv=prompt(t('paidQ'),planned?planned.toFixed(2):'');const paid=pv&&!isNaN(parseFloat(pv.replace(',','.')))?parseFloat(pv.replace(',','.')):null;
+    const planned=done.filter(l=>l.cur!=='USD').reduce((a,l)=>a+(l.price||0),0);let paid=null;
+    if(meta.ocr){const r=await rcOpen(all.filter(l=>l.cur!=='USD').map((l,k)=>({id:k,name:l.name,done:l.done})).sort((a,b)=>b.done-a.done),planned);if(!r){b.disabled=false;return;}paid=r.paid;
+      if(r.upd){const eurLines=all.filter(l=>l.cur!=='USD');for(const u of r.upd){const l=eurLines[u.id];if(l){l.price=u.price;l.done=true;l.paidPrice=true;if(r.store&&!l.store)l.store=r.store;}}
+        for(const x of r.extra)all.push({name:x.name,price:x.price,store:x.store||trip.stores[0]||'',done:true,extra:true});}}
+    else{const pv=prompt(t('paidQ'),planned?planned.toFixed(2):'');paid=pv&&!isNaN(parseFloat(pv.replace(',','.')))?parseFloat(pv.replace(',','.')):null;}
     const aisle={};for(const g of trip.groups){if(!g.store||g.store==='commissary')continue;const seq=g.lines.filter(l=>l.done&&l.seq).sort((a,b)=>a.seq-b.seq).map(l=>l.name);if(seq.length>=2)aisle[g.store]=seq;}
     const savedNow=done.reduce((a,l)=>{const it=items.find(i=>i.id===l.id);return a+(it&&it.price&&l.store&&l.store!=='Commissary'?Math.max(0,it.price-l.price):0);},0);
-    hist=await api('/api/history',{stores:trip.stores,km:trip.km,fuel:trip.fuel,saved:savedNow,paid,aisle,lines:all.map(l=>({name:l.name,price:l.price,store:l.store,bought:l.done,cur:l.cur||'EUR'}))});
-    if(clear)await api('/api/items/bulk',{ids:done.map(l=>l.id),checked:false});
+    hist=await api('/api/history',{stores:trip.stores,km:trip.km,fuel:trip.fuel,saved:savedNow,paid,aisle,receipt:all.some(l=>l.paidPrice||l.extra),lines:all.map(l=>({name:l.name,price:l.price,store:l.store,bought:l.done,cur:l.cur||'EUR'}))});
+    if(clear)await api('/api/items/bulk',{ids:all.filter(l=>l.done&&l.id!=null).map(l=>l.id),checked:false});
     localStorage.removeItem(tripKey());shopClose();await load();go('plan');toast('✓ '+t('tripSaved'));
   }catch(e){toast('⚠️ '+e.message);}
   b.disabled=false;
@@ -565,9 +571,9 @@ function renderHistory(){
   const fmtM=k=>new Date(k+'-01').toLocaleDateString(lang==='de'?'de-DE':'en-US',{month:'short',year:'2-digit'});
   const cur=months[keys[keys.length-1]];
   const rows=keys.map(k=>{const m=months[k];return `<div class="mo"><span>${fmtM(k)}</span><div class="bar" title="${m.n}×"><i style="width:${Math.round((m.goods+m.fuel)/mx*100)}%"></i></div><span style="text-align:right">${eur(m.goods+m.fuel)}</span></div>`;}).join('');
-  const trips=[...hist].reverse().slice(0,8).map(h=>`<div class="tr"><span>${esc(h.ts.slice(0,16))}<br><span class="xs mut">${esc(h.stores.join(' + ')||t('otherStore'))} · ${h.lines.filter(l=>l.bought).length} ${t('items')}${h.km?` · ${h.km} km`:''}</span></span><span style="text-align:right;white-space:nowrap">${h.paid!=null?`${eur(h.paid)} <span class="xs mut">${t('paid')}</span>${Math.abs(h.paid-h.goods)>0.5?`<br><span class="xs ${h.paid>h.goods?'warn':'acc'}">${t('planned')} ${eur(h.goods)}</span>`:''}`:eur(h.goods)}${h.fuel?`<br><span class="xs mut">+ ${eur(h.fuel)} ${t('fuelShort')}</span>`:''}${h.usd?`<br><span class="xs" style="color:var(--us)">${usd(h.usd)}</span>`:''}</span><span class="x" data-id="${esc(h.id)}" onclick="delTrip(this.dataset.id)" title="×">×</span></div>`).join('');
+  const trips=[...hist].reverse().slice(0,8).map(h=>`<div class="tr"><span>${esc(h.ts.slice(0,16))}${h.receipt?' 🧾':''}<br><span class="xs mut">${esc(h.stores.join(' + ')||t('otherStore'))} · ${h.lines.filter(l=>l.bought).length} ${t('items')}${h.km?` · ${h.km} km`:''}</span></span><span style="text-align:right;white-space:nowrap">${h.paid!=null?`${eur(h.paid)} <span class="xs mut">${t('paid')}</span>${Math.abs(h.paid-h.goods)>0.5?`<br><span class="xs ${h.paid>h.goods?'warn':'acc'}">${t('planned')} ${eur(h.goods)}</span>`:''}`:eur(h.goods)}${h.fuel?`<br><span class="xs mut">+ ${eur(h.fuel)} ${t('fuelShort')}</span>`:''}${h.usd?`<br><span class="xs" style="color:var(--us)">${usd(h.usd)}</span>`:''}</span><span class="x" data-id="${esc(h.id)}" onclick="delTrip(this.dataset.id)" title="×">×</span></div>`).join('');
   return `<div class="sec" onclick="toggleFold(this)"><h3>${t('spending')} · ${t('thisMonth')} ${eur(cur.goods+cur.fuel)}${cur.saved?` <span class="acc" style="font-weight:400">(${t('saving')} ${eur(cur.saved)})</span>`:''}</h3><svg class="ic chev"><use href="#i-chev"/></svg></div>
-    <div class="fold"><div class="card hist">${rows}<p class="xs mut" style="margin:8px 0 10px">${t('histNote')}</p>${trips}</div></div>`;
+    <div class="fold"><div class="card hist">${rows}${meta.ocr?`<button type="button" class="btn g s" style="margin:8px 0 2px" onclick="rcFromPlan()">${t('rcPlanBtn')}</button><p class="xs mut" style="margin:0 0 8px">${t('rcPlanHint')}</p>`:''}<p class="xs mut" style="margin:8px 0 10px">${t('histNote')}</p>${trips}</div></div>`;
 }
 async function delTrip(id){if(!confirm(t('delTrip')))return;try{hist=await api('/api/history',{_delete:id});renderPlan();}catch(e){toast('⚠️ '+e.message);}}
 
@@ -810,3 +816,81 @@ load().then(()=>{if(!localStorage.getItem('tab')&&items.some(i=>i.checked))go('p
   setTimeout(()=>load().then(()=>{box.remove();renderAll();}).catch(()=>location.reload()),10000);
   document.querySelector('main').prepend(box);});
 loadRecipes();})();
+
+/* ---------- RECEIPT SCAN (v42) ---------- */
+let rc=null;   // {cands:[{id,name,price,done}], items:[], store, date, total, resolve}
+function rcOpen(cands,plannedTotal){
+  return new Promise(resolve=>{
+    rc={cands,items:[],store:'',date:'',total:null,planned:plannedTotal||0,resolve};
+    rcRender('choose');$('#rcsheet').classList.add('on');
+  });
+}
+function rcClose(result){$('#rcsheet').classList.remove('on');const r=rc;rc=null;if(r)r.resolve(result||null);}
+function rcRender(state){
+  const b=$('#rcBody');
+  if(state==='choose'){
+    b.innerHTML=`<p class="xs mut" style="margin:0 0 10px">${t('rcHint')}</p>
+      <label class="btn" style="display:block;text-align:center;margin-bottom:8px;cursor:pointer">${t('rcScan')}<input type="file" accept="image/*" capture="environment" style="display:none" onchange="rcPhoto(this)"></label>
+      <p class="xs mut" style="margin:0 0 10px">${t('rcHintQuality')}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn g s" style="flex:1;min-width:140px" onclick="rcTotalOnly()">${t('rcTotal')}</button><button type="button" class="btn g s" style="flex:1;min-width:140px" onclick="rcClose({paid:null})">${t('rcSkip')}</button></div>`;
+  }else if(state==='reading'){
+    b.innerHTML=`<p style="margin:10px 0;text-align:center">⏳ ${t('rcReading')}</p><div class="prog"><i id="rcProg" style="width:5%"></i></div>`;
+  }else if(state==='review'){rcReview();}
+}
+function rcTotalOnly(){const pv=prompt(t('paidQ'),rc.planned?rc.planned.toFixed(2):'');const paid=pv&&!isNaN(parseFloat(pv.replace(',','.')))?parseFloat(pv.replace(',','.')):null;rcClose({paid});}
+function rcPhoto(inp){const f=inp.files&&inp.files[0];if(!f||!rc)return;const img=new Image();const url=URL.createObjectURL(f);
+  img.onload=async()=>{URL.revokeObjectURL(url);const max=2200;let src=img,w=img.width,h=img.height;
+    while(Math.max(w,h)>2*max){const h2=document.createElement('canvas');h2.width=Math.round(w/2);h2.height=Math.round(h/2);const g=h2.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(src,0,0,h2.width,h2.height);src=h2;w=h2.width;h=h2.height;}   // halve step by step – a single big downscale aliases the small print
+    const sc=Math.min(1,max/Math.max(w,h));const c=document.createElement('canvas');c.width=Math.round(w*sc);c.height=Math.round(h*sc);const x=c.getContext('2d');x.imageSmoothingQuality='high';x.filter='grayscale(1)';x.drawImage(src,0,0,c.width,c.height);
+    let q=0.8,data=c.toDataURL('image/jpeg',q);while(data.length>1150000&&q>0.4){q-=0.1;data=c.toDataURL('image/jpeg',q);}
+    rcRender('reading');
+    try{
+      const {id}=await api('/api/receipt',{photo:data,candidates:rc.cands.map(c=>({id:c.id,name:c.name}))});
+      const t0=Date.now();let st;
+      while(true){await new Promise(r=>setTimeout(r,2500));if(!rc)return;st=await api('/api/receipt/status',{id});if(st.state!=='pending')break;const p=$('#rcProg');if(p)p.style.width=Math.min(95,5+(Date.now()-t0)/1200)+'%';if(Date.now()-t0>300e3)throw new Error(t('rcTimeout'));}
+      if(st.state!=='done')throw new Error((st.result&&st.result.error)||t('rcErr'));
+      const r=st.result;
+      if(!r.items.length){toast('⚠️ '+t('rcNone'));rcRender('choose');return;}
+      for(const it of r.items){it.sel=it.match!=null?String(it.match):'new';if(it.flag==='deposit')it.sel='ignore';}
+      rc.items.push(...r.items);rc.store=rc.store||r.store;rc.date=rc.date||r.date;if(r.total!=null)rc.total=r.total;
+      toast(t('rcMatched').replace('{n}',r.items.filter(i=>i.match!=null).length).replace('{m}',r.items.length));
+      rcRender('review');
+    }catch(e){toast('⚠️ '+(/tesseract/.test(e.message)?t('rcNoOcr'):e.message));if(rc)rcRender(rc.items.length?'review':'choose');}
+  };img.src=url;}
+function rcReview(){
+  const b=$('#rcBody');const used=new Set(rc.items.map(i=>i.sel));
+  const opts=i=>`<option value="new"${i.sel==='new'?' selected':''}>${t('rcNew')}</option><option value="ignore"${i.sel==='ignore'?' selected':''}>${t('rcIgnore')}</option>`+rc.cands.map(c=>`<option value="${c.id}"${String(c.id)===i.sel?' selected':''}${used.has(String(c.id))&&String(c.id)!==i.sel?' disabled':''}>${esc(c.name)}${c.done===false?' ○':''}</option>`).join('');
+  const rows=rc.items.map((i,k)=>`<div class="rcrow${i.sel==='ignore'?' off':''}"><div class="rcl"><b>${esc(i.name)}</b>${i.qty&&i.qty!==1?` <span class="xs mut">×${i.qty}${i.unit?` à ${eur(i.unit)}`:''}</span>`:''}${i.discount?` <span class="xs acc">${eur(i.discount)}</span>`:''}${i.flag==='check'?`<div class="xs warn">⚠ ${t('rcCheck')}</div>`:i.flag==='unreadable'||i.price==null?`<div class="xs warn">⚠ ${t('rcUnread')}</div>`:i.flag==='deposit'?`<div class="xs mut">${t('rcDeposit')}</div>`:''}
+      <select data-k="${k}" onchange="rcSel(this)">${opts(i)}</select></div>
+      <input class="rcp" inputmode="decimal" data-k="${k}" value="${i.price==null?'':i.price.toFixed(2).replace('.',',')}" placeholder="0,00" onchange="rcPrice(this)"></div>`).join('');
+  const sum=rcSum();const tot=rc.total;const ok=tot!=null&&Math.abs(sum-tot)<0.015;
+  b.innerHTML=`<div class="row2" style="gap:8px;margin-bottom:8px"><label class="xs mut" style="flex:2">${t('rcStore')}<input id="rcStore" maxlength="60" value="${esc(rc.store)}" style="width:100%"></label><label class="xs mut" style="flex:1">${t('rcDate')}<input id="rcDate" value="${esc(rc.date)}" placeholder="JJJJ-MM-TT" style="width:100%"></label></div>
+    <label class="xs mut">${t('rcSum')}<input id="rcTotal" inputmode="decimal" value="${tot!=null?tot.toFixed(2).replace('.',','):''}" placeholder="0,00" style="width:120px;margin-left:8px" onchange="rc.total=rcNum(this.value);rcRender('review')"></label>
+    <div class="xs ${ok?'acc':'warn'}" style="margin:4px 0 10px">${t('rcLinesSum')} ${eur(sum)} · ${ok?t('rcOk'):t('rcDiff')}</div>
+    <div class="xs mut" style="margin-bottom:4px">${t('rcLines')}</div>${rows}
+    <div style="display:flex;gap:8px;margin-top:12px"><label class="btn g" style="cursor:pointer">${t('rcMore')}<input type="file" accept="image/*" capture="environment" style="display:none" onchange="rcPhoto(this)"></label><button type="button" class="btn" style="flex:1" onclick="rcApply()">${t('rcApply')}</button><button type="button" class="btn g" onclick="rcClose(null)">${t('cancel')}</button></div>`;
+}
+function rcNum(v){const n=parseFloat(String(v).replace(',','.'));return isNaN(n)?null:Math.round(n*100)/100;}
+function rcSum(){return Math.round(rc.items.filter(i=>i.sel!=='ignore'&&i.price!=null).reduce((a,i)=>a+i.price,0)*100)/100;}
+function rcSel(s){rc.items[+s.dataset.k].sel=s.value;rcRender('review');}
+function rcPrice(inp){rc.items[+inp.dataset.k].price=rcNum(inp.value);if(rc.items[+inp.dataset.k].price!=null)rc.items[+inp.dataset.k].flag='';rcRender('review');}
+async function rcApply(){
+  const store=$('#rcStore').value.trim().slice(0,60),date=$('#rcDate').value.trim();const total=rcNum($('#rcTotal').value);
+  const upd=[],extra=[],learnMap={};
+  for(const i of rc.items){if(i.sel==='ignore'||i.price==null)continue;
+    if(i.sel==='new')extra.push({name:i.name.slice(0,80),price:i.price,store,bought:true,cur:'EUR'});
+    else{const c=rc.cands.find(c=>String(c.id)===i.sel);if(!c)continue;const prev=upd.find(u=>u.id===c.id);if(prev)prev.price=Math.round((prev.price+i.price)*100)/100;else upd.push({id:c.id,price:i.price,store});learnMap[i.name]=c.name;}}
+  if(Object.keys(learnMap).length)api('/api/receipt/learn',{map:learnMap}).catch(()=>{});
+  rcClose({paid:total!=null?total:rcSum(),upd,extra,store,date});
+}
+/* Plan tab: log a receipt without shopping mode */
+async function rcFromPlan(){
+  const cands=items.filter(i=>i.cat!=='commissary').map(i=>({id:i.id,name:i.name,done:!!i.checked})).sort((a,b)=>(b.done-a.done));
+  const r=await rcOpen(cands,0);if(!r||(!r.upd&&!r.extra))return;
+  const lines=[...r.upd.map(u=>{const c=cands.find(c=>c.id===u.id);return {name:c.name,price:u.price,store:r.store,bought:true,cur:'EUR'};}),...r.extra];
+  if(!lines.length)return;
+  try{hist=await api('/api/history',{stores:r.store?[r.store]:[],km:0,fuel:0,saved:0,paid:r.paid,receipt:true,lines});
+    const ids=r.upd.map(u=>u.id).filter(id=>{const it=items.find(i=>i.id===id);return it&&it.checked;});
+    if(ids.length&&confirm(t('finishQ').replace('{n}',ids.length)))await api('/api/items/bulk',{ids,checked:false});
+    await load();go('plan');toast('✓ '+t('rcTripSaved'));}catch(e){toast('⚠️ '+e.message);}
+}

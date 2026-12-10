@@ -1,0 +1,66 @@
+—nt Pros —- -u . TE A En BISHER
+— Mm - - -_ _
+
+m
+
+BÄCKEREI
+
+Neuer Bahnhof 5
+54528 Salmtal
+Telefon: 06578 98 41 27
+
+Rechnung
+
+09.12.2026 09:22
+Martinsbrezel
+
+2 St. x 2,45 €/St. 4,90€
+Nusszopf 6,49 €'
+Total 11,39 €
+Gegeben 11,39 €
+
+Kartenzahlung 11,39 €
+Rückgeld 0,00 €
+zu verst. Netto 10,54 €
+1: Umsatz 7% inkl. 11,39€
+MwSt 7% 0,75€
+
+TSE-Signatur qkqVgB+k7AEyqZWnVaWczRsp
+
+AZW+r+U/bxzmoQvF2S5jywOuR
+jJogpli60bSONX82D22KXoxva
+
+g/A6+wEb3NrHcA>
+
+TSE-Transaktion 33610
+TSE-Start 2026-12-09T08:22:05.0002
+TSE-Ende 2026-12-09T08:22:53.00023
+TSE-Zeitformat unixTime
+112081
+
+TSE-Sig. zähler
+TSE-Algorithmus
+TSE-PublicKey
+
+ecdsa-plain-SHA256
+BJuvI6IELKVUOZhViIQShTmAK
+NkiyasdrnZmSH/D/H2AopnSV
+SkawaYDmihpsThrpusgtWubd
+uUME'MrB8WP JGNno8=
+BSAFA2DSBOERAE224EFADSCBOS
+06197924D072087976E62063
+ASL6EITICCCZFAOZ
+Kassen-SSN / GRAXRhMSU2) +AIR+JGdnA
+
+TSE-Seriennr.
+
+Vielen Dank für Ihren Einkauf!
+
+St.-Nr.: DE261973196
+
+Bonnr: 982726
+
+Kassennr: 901
+
+Sie wurden bedient von: Frau Horn
+Gedruckt am 09.12.2026 09:22

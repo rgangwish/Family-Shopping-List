@@ -241,3 +241,37 @@ Bewusst akzeptiert: DNS-Rebinding beim Rezept-Import (braucht Tür-PIN + eigene 
 - **DATA_DIR** für alle veränderlichen Daten; Dockerfile (`-v daten:/data`) und GitHub-Actions-Workflow (Tests auf Python 3.10 und 3.12).
 - README mit Screenshots (docs/screen_*.png).
 - Kleinigkeiten: Vibration beim Wischen über Angebote, „Liste teilen“ auch als Link unter der Liste, bessere Lesbarkeit der grünen Chips im Dunkelmodus.
+
+## v42 (Dez 2026) – Kassenbon scannen
+- **Kassenbon fotografieren** beim Abschluss eines Einkaufs (oder im Plan-Tab unter „Ausgaben“ ohne Einkaufsmodus).
+  Der Bon wird **auf dem eigenen Rechner** gelesen (tesseract, keine Cloud); das Foto wird sofort danach gelöscht,
+  nur die erkannten Zeilen bleiben.
+- Erkannt werden Artikelzeilen mit Preis, Mengenzeilen („3,29 € x 2“, „0,79 x 3“, „2 St. x 2,45 €/St.“), Rabatte
+  (Rabatt, Preisvorteil, Lidl Plus, „50 % versch. Artikel“ → werden dem Artikel darüber abgezogen), Pfandrückgabe,
+  Summe (SUMME / Zu zahlen / TOTAL / Kaufsumme) und Kartenbetrag als Gegenprobe, Laden und Datum.
+  Getestet mit EDEKA-, Lidl-, Bäckerei-, ROFU- und Kinderschutzbund-Bons.
+- **Prüfbildschirm:** jede Bon-Zeile wird einem Listen-Artikel zugeordnet (automatisch, auch Abkürzungen wie
+  „BIO MESSM.TEE“ → „Meßmer Tee“), als „neu“ übernommen oder ignoriert. Unsichere Preise sind markiert und editierbar;
+  „Summe der Zeilen“ gegen „Summe laut Bon“ zeigt sofort, ob alles stimmt. Lange Bons: zweites Foto anhängen.
+- Zuordnungen werden **gelernt** (der nächste Bon derselben Kette ordnet sofort richtig zu).
+- Bezahlte Preise landen in der Preis-Historie („Tiefstpreis seit …“), die Bon-Summe als „bezahlt“ beim Einkauf (🧾).
+- Installation: `linux/install.sh` installiert `tesseract-ocr tesseract-ocr-deu python3-pil` mit und startet den Dienst
+  nach einem Update jetzt automatisch neu. Ohne tesseract fehlt einfach der Foto-Knopf (Summe eingeben geht weiter).
+- Technik: `receipt.py` (Vorverarbeitung mit Pillow: Bon freistellen, Beleuchtung glätten, binarisieren; tesseract
+  psm 4, bei Summenabweichung zweiter Lauf mit psm 6), `POST /api/receipt` (Foto ≤ 1,2 MB, das Handy verkleinert auf
+  2200 px grau), `/api/receipt/status` (Polling), `/api/receipt/learn`. Neue Tests: `tests/test_receipts.py` mit
+  echten OCR-Texten als Fixtures (`tests/receipts/`).
+- Fix: Content-Security-Policy erlaubte keine `blob:`-Bilder – betraf auch die Fotovorschau im Rezept-Editor.
+
+### v42 – Sicherheits-Backlog aus dem v41-Review (Punkte 1–3)
+- **Sitzungen laufen ab:** absolut nach 365 Tagen, bei Nichtbenutzung nach 90 Tagen (`SESSION_DAYS`, `SESSION_IDLE_DAYS`).
+  Ein vergessenes altes Handy ist damit von selbst abgemeldet; aktive Geräte merken nichts.
+- **Rezept-Import gegen DNS-Rebinding:** die Adresse wird einmal aufgelöst, jede IP geprüft, und genau diese IP bekommt
+  die Verbindung (eigene Connection-Klassen, TLS weiterhin mit dem Hostnamen). Ein zweiter DNS-Lookup findet nicht statt.
+- **Dekompressions-Limit:** gzip/deflate-Antworten werden auf 3 MB *entpackt* begrenzt (19-KB-„Bombe“ → Fehler statt 20 MB RAM);
+  `Accept-Encoding: identity` wird mitgeschickt.
+- **Begrenzter Worker-Pool:** maximal 24 gleichzeitige Verbindungen (`SL_MAX_WORKERS`), danach nach 10 s ein schnelles
+  `503 Retry-After: 5` statt unbegrenzt neuer Threads. Tests decken alle vier Punkte ab.
+- Wöchentlicher Abruf: schlägt er fehl (Netz weg, Quelle down), wird stündlich bis zu 6× wiederholt statt eine Woche zu warten.
+- Journal: pro Postleitzahl eine Zeile mit Angebotszahl **je Laden** („catalog 54534 refreshed: 812 offers – ALDI SÜD 95, Lidl 120, …“).
+- Offen (eigener PR, viel Fleißarbeit): CSP ohne `unsafe-inline` – ~155 Inline-Handler und ~80 Inline-Styles müssen dafür umgezogen werden.

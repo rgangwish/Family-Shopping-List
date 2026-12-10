@@ -220,25 +220,70 @@ class _SafeRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-_safe_opener = urllib.request.build_opener(_SafeRedirect)
+def _pinned_ip(hostname):
+    """Resolve once, validate *every* address, return the one we will actually connect to (DNS-rebinding guard: the
+    address that passed the check is the address that gets the connection – a second lookup never happens)."""
+    import ipaddress, socket
+    try: infos = socket.getaddrinfo(hostname, None, type=socket.SOCK_STREAM)
+    except socket.gaierror: raise BadRequest("Adresse nicht gefunden")
+    ips = []
+    for fam, _, _, _, sa in infos:
+        ip = ipaddress.ip_address(sa[0])
+        if not ip.is_global or ip.is_multicast or ip.is_reserved or ip in ipaddress.ip_network("100.64.0.0/10"):
+            raise BadRequest("Link nicht erlaubt")
+        ips.append(sa[0])
+    if not ips: raise BadRequest("Adresse nicht gefunden")
+    return ips[0]
+
+
+import http.client as _hc, ssl as _ssl
+
+
+class _PinnedHTTP(_hc.HTTPConnection):
+    def connect(self):
+        import socket
+        self.sock = socket.create_connection((_pinned_ip(self.host), self.port), self.timeout)
+
+
+class _PinnedHTTPS(_hc.HTTPSConnection):
+    def connect(self):
+        import socket
+        sock = socket.create_connection((_pinned_ip(self.host), self.port), self.timeout)
+        self.sock = (self._context if hasattr(self, "_context") else _ssl.create_default_context()).wrap_socket(sock, server_hostname=self.host)
+
+
+class _PinnedHandler(urllib.request.HTTPHandler, urllib.request.HTTPSHandler):
+    def http_open(self, req): return self.do_open(_PinnedHTTP, req)
+    def https_open(self, req): return self.do_open(_PinnedHTTPS, req, context=_ssl.create_default_context())
+
+
+_safe_opener = urllib.request.build_opener(_PinnedHandler, _SafeRedirect)
+MAX_PAGE = 3_000_000
+
+
+def _inflate(raw, enc):
+    """Decompress with a hard cap on the *output* (a 3 MB gzip bomb must not become 3 GB of RAM)."""
+    if enc == "gzip" or raw[:2] == b"\x1f\x8b":
+        import gzip, io
+        out = gzip.GzipFile(fileobj=io.BytesIO(raw)).read(MAX_PAGE + 1)
+    elif enc == "deflate":
+        import zlib
+        out = zlib.decompressobj(-zlib.MAX_WBITS).decompress(raw, MAX_PAGE + 1)
+    else:
+        return raw                                   # 'br' is never requested (no Accept-Encoding header is sent)
+    if len(out) > MAX_PAGE: raise BadRequest("Seite zu groß")
+    return out
 
 
 def fetch_recipe_page(url):
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36",
-                                               "Accept": "text/html,application/xhtml+xml", "Accept-Language": "de,en;q=0.8"})
+                                               "Accept": "text/html,application/xhtml+xml", "Accept-Language": "de,en;q=0.8", "Accept-Encoding": "identity"})
     with _safe_opener.open(req, timeout=20) as r:
-        if int(r.headers.get("Content-Length") or 0) > 3_000_000:
+        if int(r.headers.get("Content-Length") or 0) > MAX_PAGE:
             raise BadRequest("Seite zu groß")
-        raw = r.read(3_000_000)
-        enc = (r.headers.get("Content-Encoding") or "").lower()
-        if enc == "gzip" or raw[:2] == b"\x1f\x8b":
-            import gzip; raw = gzip.decompress(raw)
-        elif enc == "br":
-            try:
-                import brotli; raw = brotli.decompress(raw)
-            except Exception: pass
-        elif enc == "deflate":
-            import zlib; raw = zlib.decompress(raw, -zlib.MAX_WBITS)
+        raw = r.read(MAX_PAGE + 1)
+        if len(raw) > MAX_PAGE: raise BadRequest("Seite zu groß")
+        raw = _inflate(raw, (r.headers.get("Content-Encoding") or "").lower())
         return raw.decode(r.headers.get_content_charset() or "utf-8", "ignore")
 
 

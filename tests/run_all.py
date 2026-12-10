@@ -2,7 +2,7 @@
 """Run every test suite: static checks, parser tests, end-to-end API + UI. Exit code 1 if anything fails."""
 import os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
-suites = ["test_static.py", "test_parsers.py", "test_invites.py", "test_e2e.py"]
+suites = ["test_static.py", "test_parsers.py", "test_receipts.py", "test_invites.py", "test_e2e.py"]
 extra = [a for a in sys.argv[1:] if a.startswith("--")]
 bad = []
 for s in suites:

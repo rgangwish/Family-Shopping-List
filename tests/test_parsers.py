@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline regression tests for the fragile parts: recipe parsing, ingredient mapping, dedupe, payload slimming.
 Run:  python3 tests/test_parsers.py   (no network, no server needed)"""
-import os, sys, json
+import os, sys, json, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
@@ -93,5 +93,28 @@ def _blocked(u):
     except _BR: return True
 check("ssrf: loopback/private/link-local/CGNAT(100.64/10) blocked", all(_blocked(u) for u in ["http://127.0.0.1/", "http://10.0.0.1/", "http://169.254.169.254/", "http://100.100.1.5/", "http://localhost/", "http://[::1]/"]))
 check("ssrf: non-http scheme and odd port blocked", _blocked("ftp://example.com/") and _blocked("http://example.com:9000/"))
+# --- v42 security backlog: DNS-rebinding guard + decompression cap + session expiry
+import gzip, importlib
+meals = importlib.import_module("meals"); sessions = importlib.import_module("sessions")
+def _pin_blocked(host):
+    try: meals._pinned_ip(host); return False
+    except _BR: return True
+check("rebinding: the connection itself re-validates the resolved address", all(_pin_blocked(h) for h in ("localhost", "127.0.0.1", "100.100.1.5", "[::1]".strip("[]"))))
+def _fetch_blocked(u):
+    try: meals.fetch_recipe_page(u); return False       # _safe_url deliberately skipped – the pinned connection must refuse on its own
+    except _BR: return True
+    except Exception: return False
+check("rebinding: fetch_recipe_page to a private address fails even without _safe_url", _fetch_blocked("http://127.0.0.1:1/x"))
+bomb = gzip.compress(b"0" * 20_000_000)
+def _capped():
+    try: meals._inflate(bomb, "gzip"); return False
+    except _BR: return True
+check("gzip bomb (19 KB -> 20 MB) is capped", _capped())
+check("normal gzip page still inflates", meals._inflate(gzip.compress(b"<html>ok</html>"), "gzip") == b"<html>ok</html>")
+check("session expiry: old 'created' expires", sessions.expired({"created": "2020-01-01 00:00", "seen": "2026-12-01 00:00"}))
+check("session expiry: idle phone expires", sessions.expired({"created": "2026-11-01 00:00", "seen": "2026-01-01 00:00"}))
+check("session expiry: fresh session lives", not sessions.expired({"created": time.strftime("%Y-%m-%d %H:%M"), "seen": time.strftime("%Y-%m-%d %H:%M")}))
+check("session expiry: garbage stamps count as expired", sessions.expired({}))
+
 print("\n" + ("ALL GOOD" if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)

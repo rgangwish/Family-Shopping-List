@@ -11,6 +11,8 @@ SRC="$(cd "$(dirname "$0")/.." && pwd)"          # .../shopping
 
 echo "== packages"
 apt-get install -y -q python3 rsync unattended-upgrades >/dev/null
+# v42: receipt scanning – local OCR (German + English models) and Pillow for the image clean-up. ~60 MB, no cloud.
+apt-get install -y -q tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng python3-pil >/dev/null || echo "WARN: tesseract/python3-pil not installed – receipt scanning will be unavailable"
 
 echo "== user + folders"
 id einkauf >/dev/null 2>&1 || useradd --system --home "$DEST" --shell /usr/sbin/nologin einkauf
@@ -41,6 +43,7 @@ install -m 644 "$SRC/linux/einkaufsliste-backup.timer" /etc/systemd/system/einka
 install -m 755 "$SRC/linux/offsite-backup.sh" /usr/local/bin/einkaufsliste-offsite-backup
 systemctl daemon-reload
 systemctl enable --now einkaufsliste
+systemctl restart einkaufsliste            # v42: an update must actually load the new code
 systemctl enable --now einkaufsliste-backup.timer >/dev/null 2>&1 || true
 grep -q '^BACKUP_TARGET=' /etc/einkaufsliste.env || printf '\n# Off-device copy of backups/ (daily 04:00). Examples:\n#   BACKUP_TARGET=user@nas:/volume1/backups/einkaufsliste   (rsync over ssh, set up a key for root)\n#   BACKUP_TARGET=/media/usbstick/einkaufsliste            (mounted USB stick / second disk)\n#   BACKUP_TARGET=taildrop:my-laptop                        (Tailscale Taildrop to another device)\n#   BACKUP_TARGET=rclone:gdrive:einkaufsliste               (any cloud via rclone, after "rclone config")\nBACKUP_TARGET=\n' >> /etc/einkaufsliste.env
 

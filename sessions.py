@@ -7,6 +7,17 @@ from core import HERE, DATA_ROOT, SERVER_SECRET, read_json, write_json
 
 SESSIONS_FILE = os.path.join(DATA_ROOT, "sessions.json")
 MAX_SESSIONS = 60
+SESSION_DAYS = int(os.environ.get("SESSION_DAYS", "365"))        # absolute lifetime – the PIN has to be typed again after a year
+SESSION_IDLE_DAYS = int(os.environ.get("SESSION_IDLE_DAYS", "90"))   # a phone not seen for three months is signed out
+
+
+def _age_days(stamp):
+    try: return (time.time() - time.mktime(time.strptime(stamp, "%Y-%m-%d %H:%M"))) / 86400
+    except (TypeError, ValueError): return 10**6
+
+
+def expired(entry):
+    return _age_days(entry.get("created", "")) > SESSION_DAYS or _age_days(entry.get("seen", "")) > SESSION_IDLE_DAYS
 _lock = threading.Lock()
 _seen_flush = {}   # sid -> last persisted "seen" (avoid a disk write per request)
 
@@ -56,7 +67,12 @@ def check(token):
     if not re.fullmatch(r"[A-Za-z0-9_-]{8,20}", sid) or not hmac.compare_digest(sig, _sig(sid)):
         return False
     d = _load()
-    if sid not in d.get("_sessions", {}):
+    e = d.get("_sessions", {}).get(sid)
+    if not e:
+        return False
+    if expired(e):                                 # v42: absolute + inactivity expiry
+        with _lock:
+            d = _load(); d.get("_sessions", {}).pop(sid, None); _save(d)
         return False
     now = time.time()
     if now - _seen_flush.get(sid, 0) > 600:
