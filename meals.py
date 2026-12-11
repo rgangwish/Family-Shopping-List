@@ -260,23 +260,17 @@ class _PinnedHTTP(_hc.HTTPConnection):
 class _PinnedHTTPS(_hc.HTTPSConnection):
     def connect(self):
         ctx = self._context if hasattr(self, "_context") else _ssl.create_default_context()
-        if getattr(self, "_tunnel_host", None):       # HTTPS through an operator-configured proxy: CONNECT, then TLS to the (validated) recipe host
-            import socket
-            self.sock = socket.create_connection((self.host, self.port), self.timeout)
-            self._tunnel()
-            self.sock = ctx.wrap_socket(self.sock, server_hostname=self._tunnel_host)
-            return
         self.sock = ctx.wrap_socket(_connect_pinned(self.host, self.port, self.timeout), server_hostname=self.host)
 
 
 class _PinnedHandler(urllib.request.HTTPHandler, urllib.request.HTTPSHandler):
-    def http_open(self, req):
-        if req.has_proxy(): return self.do_open(_hc.HTTPConnection, req)   # plain-http proxy resolves the host itself; _safe_url still validated it
-        return self.do_open(_PinnedHTTP, req)
+    def http_open(self, req): return self.do_open(_PinnedHTTP, req)
     def https_open(self, req): return self.do_open(_PinnedHTTPS, req, context=_ssl.create_default_context())
 
 
-_safe_opener = urllib.request.build_opener(_PinnedHandler, _SafeRedirect)
+# No proxy support on purpose: an http(s)_proxy from the environment would resolve the recipe host itself and bypass the
+# pinned-address check. ProxyHandler({}) disables environment proxies for this opener only.
+_safe_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _PinnedHandler, _SafeRedirect)
 MAX_PAGE = 3_000_000
 
 

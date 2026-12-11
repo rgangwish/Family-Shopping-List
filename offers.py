@@ -476,7 +476,7 @@ def refresh_catalog(zips=None, force=False):
     ok = True
     for z in zips:
         with _catalog_lock:
-            if z in _catalog_building: continue
+            if z in _catalog_building: ok = False; continue      # another thread is fetching it – outcome unknown, let the scheduler re-check
             _catalog_building.add(z)
         try:
             cur = read_json(_zip_catalog_path(z), None)
@@ -497,7 +497,7 @@ def refresh_catalog(zips=None, force=False):
         with _catalog_lock:
             busy = name in _catalog_building
             _catalog_building.add(name)
-        if busy: continue
+        if busy: ok = False; continue
         try: refresh(force); _catalog_errors.pop(name, None)
         except Exception as e: _catalog_errors[name] = str(e)[:120]; ok = False; print(name, "refresh failed:", e)
         finally:
