@@ -112,19 +112,21 @@ def fetch_norma():
             if o["id"] in seen or key in seen: continue
             seen.add(o["id"]); seen.add(key); offers.append(o)
         time.sleep(0.3)
-    return offers, failed
+    return offers, failed, len(days)
 
 
 def refresh_norma(force=False):
     cur = read_json(NORMA_FILE, None)
     if cur and not force and time.time() - cur.get("ts", 0) < 20 * 3600: return cur
-    offers, failed = fetch_norma()
+    offers, failed, total = fetch_norma()
     if failed:                                              # incomplete week: never replaces a good catalog, and counts as a failed refresh (scheduler retries)
         if not cur or not cur.get("offers"):                # nothing on disk yet: keep the partial list visible but mark it stale (ts=0 -> refetched next time)
             os.makedirs(os.path.dirname(NORMA_FILE), exist_ok=True)
             write_json(NORMA_FILE, {"updated": time.strftime("%Y-%m-%d %H:%M"), "ts": 0, "partial": True, "offers": offers})
-        raise RuntimeError(f"norma: {len(failed)} of {len(failed) + len(set(o['from'] for o in offers))} day pages failed")
-    if not offers and cur: return cur                       # keep the old file on a bad scrape
+        raise RuntimeError(f"norma: {len(failed)} of {total} day pages failed")
+    if not offers and cur:                                  # bad scrape: keep the old file ...
+        if cur.get("partial"): raise RuntimeError("norma: no offers found, only a partial catalog on disk")   # ... but a partial one stays an error
+        return cur
     data = {"updated": time.strftime("%Y-%m-%d %H:%M"), "ts": time.time(), "offers": offers}
     os.makedirs(os.path.dirname(NORMA_FILE), exist_ok=True)
     write_json(NORMA_FILE, data)
