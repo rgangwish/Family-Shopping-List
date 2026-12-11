@@ -16,6 +16,7 @@ import difflib, os, re, shutil, subprocess, tempfile, threading, time
 
 OCR_LOCK = threading.Lock()          # one tesseract at a time – the netbook has two slow cores
 OCR_TIMEOUT = 240                    # seconds per tesseract run
+JOB_BUDGET = 420                     # seconds for the whole job (queue wait + both passes); the app polls for 600 s (static/app.js)
 
 STORE_WORDS = ["edeka", "lidl", "aldi", "rewe", "kaufland", "netto", "penny", "norma", "globus", "rofu", "rossmann", "dm-drogerie", " dm ", "müller",
                "real", "hit ", "tegut", "famila", "marktkauf", "wasgau", "nahkauf", "action", "tedi", "kik", "woolworth", "obi", "hornbach", "bauhaus",
@@ -83,16 +84,21 @@ def _quality(r):
 def scan_file(src):
     """Full pipeline for one photo file: returns the parsed dict (always has 'text').
     psm 4 first; when the item sum does not add up to the printed total, psm 6 gets a try and the better parse wins."""
+    t0 = time.time()
     with OCR_LOCK:
+        if time.time() - t0 > JOB_BUDGET - OCR_TIMEOUT: raise TimeoutError("ocr queue busy")   # waited too long for the lock – fail instead of exceeding the app's polling window
         with tempfile.TemporaryDirectory(prefix="sl-ocr-") as td:
             png = os.path.join(td, "r.png")
             try: preprocess(src, png)
             except Exception as e:
                 print("receipt preprocess failed:", e); shutil.copy(src, png)
             text = ocr_text(png, psm="4"); best = parse(text); best["text"] = text
-            if not best["sum_ok"]:
-                text6 = ocr_text(png, psm="6"); alt = parse(text6); alt["text"] = text6
-                if _quality(alt) > _quality(best): best = alt
+            if not best["sum_ok"] and time.time() - t0 < JOB_BUDGET - OCR_TIMEOUT:
+                try:
+                    text6 = ocr_text(png, psm="6"); alt = parse(text6); alt["text"] = text6
+                    if _quality(alt) > _quality(best): best = alt
+                except subprocess.TimeoutExpired:
+                    best["warnings"].append("second_pass_timeout")   # the first pass is still a usable result
     return best
 
 
@@ -330,7 +336,7 @@ def start_job(data_url, candidates):
             match(r["items"], cands, learned)
             r["text"] = r["text"][:20000]
             with JOBS_LOCK: JOBS[jid].update(state="done", result=r)
-        except subprocess.TimeoutExpired:
+        except (subprocess.TimeoutExpired, TimeoutError):
             with JOBS_LOCK: JOBS[jid].update(state="error", result={"error": "ocr timeout"})
         except Exception as e:
             print("receipt job failed:", e)

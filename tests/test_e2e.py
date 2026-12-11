@@ -88,7 +88,7 @@ def free_port():
 
 
 def start_server(app, port):
-    env = dict(os.environ, APP_PIN=PIN, PORT=str(port), SL_NO_BACKGROUND="1", SL_SOCKET_TIMEOUT="3", SL_MAX_WORKERS="8", PYTHONUNBUFFERED="1")
+    env = dict(os.environ, APP_PIN=PIN, PORT=str(port), SL_NO_BACKGROUND="1", SL_SOCKET_TIMEOUT="3", SL_MAX_WORKERS="8", SL_ADMIT_TIMEOUT="1", PYTHONUNBUFFERED="1")
     log = open(os.path.join(app, "server.out"), "w")
     proc = subprocess.Popen([sys.executable, "app.py"], cwd=app, env=env, stdout=log, stderr=subprocess.STDOUT)
     for _ in range(100):
@@ -499,13 +499,13 @@ def api_tests(base, app):
     idle = [socket.create_connection((host, int(port_))) for _ in range(8)]   # 8 half-open connections hold every slot
     time.sleep(0.3)
     t0 = time.time()
-    try:
-        st, _ = bw.get("/")
-        check("request while all workers busy -> fast 503 or served after a slot frees", st in (200, 503) and time.time() - t0 < 15, (st, round(time.time() - t0, 1)))
+    try:                                                       # admission deadline 1 s (SL_ADMIT_TIMEOUT) < 3 s idle timeout: the 9th must be refused, not served
+        st, hd, _ = bw.raw("/")
+        check("9th request while all workers busy -> 503 with Retry-After", st == 503 and hd.get("Retry-After") == "5" and time.time() - t0 < 3, (st, dict(hd), round(time.time() - t0, 1)))
     except Exception as e:
-        check("request while all workers busy -> fast 503 or served after a slot frees", False, repr(e))
+        check("9th request while all workers busy -> 503 with Retry-After", False, repr(e))
     for sck in idle: sck.close()
-    time.sleep(0.5)
+    time.sleep(1.0)                                            # workers notice the closed sockets (idle timeout 3 s at most)
     check("workers recover after idle connections close", bw.get("/")[0] == 200)
 
     print("\n[logging]")

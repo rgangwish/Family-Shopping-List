@@ -76,7 +76,7 @@ def scheduler():
         for pid in profile_ids():
             set_profile(pid)
             try:
-                refresh_catalog()
+                if refresh_catalog() is False: failed = True       # per-source failures are handled inside, reported via the return value
                 run_price_search(load_items()); print(f"[{pid}] Weekly refresh done", time.strftime("%Y-%m-%d %H:%M"))
             except Exception as e:
                 failed = True; print(f"[{pid}] weekly refresh failed:", e)
@@ -1070,7 +1070,7 @@ if __name__ == "__main__":
         request_queue_size = 32
         _slots = threading.BoundedSemaphore(int(os.environ.get("SL_MAX_WORKERS", "24")))   # v42: bounded worker pool – no thread per connection without limit
         def process_request(self, request, client_address):
-            if not self._slots.acquire(timeout=10):            # all workers busy for 10 s: fail fast instead of piling up threads
+            if not self._slots.acquire(timeout=float(os.environ.get("SL_ADMIT_TIMEOUT", "10"))):   # all workers busy that long: fail fast instead of piling up threads
                 try:
                     request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nRetry-After: 5\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
                 except OSError: pass

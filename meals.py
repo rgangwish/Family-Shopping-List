@@ -220,9 +220,9 @@ class _SafeRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def _pinned_ip(hostname):
-    """Resolve once, validate *every* address, return the one we will actually connect to (DNS-rebinding guard: the
-    address that passed the check is the address that gets the connection – a second lookup never happens)."""
+def _pinned_ips(hostname):
+    """Resolve once, validate *every* address, return them all (DNS-rebinding guard: the addresses that passed the check
+    are the only ones that get a connection – a second lookup never happens; the list is tried in order)."""
     import ipaddress, socket
     try: infos = socket.getaddrinfo(hostname, None, type=socket.SOCK_STREAM)
     except socket.gaierror: raise BadRequest("Adresse nicht gefunden")
@@ -231,9 +231,22 @@ def _pinned_ip(hostname):
         ip = ipaddress.ip_address(sa[0])
         if not ip.is_global or ip.is_multicast or ip.is_reserved or ip in ipaddress.ip_network("100.64.0.0/10"):
             raise BadRequest("Link nicht erlaubt")
-        ips.append(sa[0])
+        if sa[0] not in ips: ips.append(sa[0])
     if not ips: raise BadRequest("Adresse nicht gefunden")
-    return ips[0]
+    return ips
+
+
+def _pinned_ip(hostname):
+    return _pinned_ips(hostname)[0]
+
+
+def _connect_pinned(host, port, timeout):
+    import socket
+    err = None
+    for ip in _pinned_ips(host):                     # try every validated address, no re-resolve
+        try: return socket.create_connection((ip, port), timeout)
+        except OSError as e: err = e
+    raise err or OSError("connect failed")
 
 
 import http.client as _hc, ssl as _ssl
@@ -241,19 +254,25 @@ import http.client as _hc, ssl as _ssl
 
 class _PinnedHTTP(_hc.HTTPConnection):
     def connect(self):
-        import socket
-        self.sock = socket.create_connection((_pinned_ip(self.host), self.port), self.timeout)
+        self.sock = _connect_pinned(self.host, self.port, self.timeout)
 
 
 class _PinnedHTTPS(_hc.HTTPSConnection):
     def connect(self):
-        import socket
-        sock = socket.create_connection((_pinned_ip(self.host), self.port), self.timeout)
-        self.sock = (self._context if hasattr(self, "_context") else _ssl.create_default_context()).wrap_socket(sock, server_hostname=self.host)
+        ctx = self._context if hasattr(self, "_context") else _ssl.create_default_context()
+        if getattr(self, "_tunnel_host", None):       # HTTPS through an operator-configured proxy: CONNECT, then TLS to the (validated) recipe host
+            import socket
+            self.sock = socket.create_connection((self.host, self.port), self.timeout)
+            self._tunnel()
+            self.sock = ctx.wrap_socket(self.sock, server_hostname=self._tunnel_host)
+            return
+        self.sock = ctx.wrap_socket(_connect_pinned(self.host, self.port, self.timeout), server_hostname=self.host)
 
 
 class _PinnedHandler(urllib.request.HTTPHandler, urllib.request.HTTPSHandler):
-    def http_open(self, req): return self.do_open(_PinnedHTTP, req)
+    def http_open(self, req):
+        if req.has_proxy(): return self.do_open(_hc.HTTPConnection, req)   # plain-http proxy resolves the host itself; _safe_url still validated it
+        return self.do_open(_PinnedHTTP, req)
     def https_open(self, req): return self.do_open(_PinnedHTTPS, req, context=_ssl.create_default_context())
 
 
@@ -262,15 +281,20 @@ MAX_PAGE = 3_000_000
 
 
 def _inflate(raw, enc):
-    """Decompress with a hard cap on the *output* (a 3 MB gzip bomb must not become 3 GB of RAM)."""
-    if enc == "gzip" or raw[:2] == b"\x1f\x8b":
-        import gzip, io
-        out = gzip.GzipFile(fileobj=io.BytesIO(raw)).read(MAX_PAGE + 1)
-    elif enc == "deflate":
-        import zlib
-        out = zlib.decompressobj(-zlib.MAX_WBITS).decompress(raw, MAX_PAGE + 1)
-    else:
-        return raw                                   # 'br' is never requested (no Accept-Encoding header is sent)
+    """Decompress with a hard cap on the *output* (a 3 MB gzip bomb must not become 3 GB of RAM); truncated streams are rejected."""
+    import zlib
+    try:
+        if enc == "gzip" or raw[:2] == b"\x1f\x8b":
+            import gzip, io
+            out = gzip.GzipFile(fileobj=io.BytesIO(raw)).read(MAX_PAGE + 1)
+        elif enc == "deflate":
+            d = zlib.decompressobj(-zlib.MAX_WBITS)
+            out = d.decompress(raw, MAX_PAGE + 1)
+            if len(out) <= MAX_PAGE and not d.eof: raise BadRequest("Seite unvollständig")
+        else:
+            return raw                                   # 'br' is never requested (Accept-Encoding: identity)
+    except (EOFError, OSError, zlib.error):
+        raise BadRequest("Seite unvollständig")
     if len(out) > MAX_PAGE: raise BadRequest("Seite zu groß")
     return out
 

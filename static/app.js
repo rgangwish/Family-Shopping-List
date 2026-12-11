@@ -838,24 +838,25 @@ function rcRender(state){
   }else if(state==='review'){rcReview();}
 }
 function rcTotalOnly(){const pv=prompt(t('paidQ'),rc.planned?rc.planned.toFixed(2):'');const paid=pv&&!isNaN(parseFloat(pv.replace(',','.')))?parseFloat(pv.replace(',','.')):null;rcClose({paid});}
-function rcPhoto(inp){const f=inp.files&&inp.files[0];if(!f||!rc)return;const img=new Image();const url=URL.createObjectURL(f);
+function rcPhoto(inp){const f=inp.files&&inp.files[0];if(!f||!rc)return;const my=rc;const img=new Image();const url=URL.createObjectURL(f);   // my: this dialog – a closed scan must never update a later one
   img.onload=async()=>{URL.revokeObjectURL(url);const max=2200;let src=img,w=img.width,h=img.height;
     while(Math.max(w,h)>2*max){const h2=document.createElement('canvas');h2.width=Math.round(w/2);h2.height=Math.round(h/2);const g=h2.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(src,0,0,h2.width,h2.height);src=h2;w=h2.width;h=h2.height;}   // halve step by step – a single big downscale aliases the small print
     const sc=Math.min(1,max/Math.max(w,h));const c=document.createElement('canvas');c.width=Math.round(w*sc);c.height=Math.round(h*sc);const x=c.getContext('2d');x.imageSmoothingQuality='high';x.filter='grayscale(1)';x.drawImage(src,0,0,c.width,c.height);
     let q=0.8,data=c.toDataURL('image/jpeg',q);while(data.length>1150000&&q>0.4){q-=0.1;data=c.toDataURL('image/jpeg',q);}
-    rcRender('reading');
+    if(rc!==my)return;rcRender('reading');
     try{
-      const {id}=await api('/api/receipt',{photo:data,candidates:rc.cands.map(c=>({id:c.id,name:c.name}))});
-      const t0=Date.now();let st;
-      while(true){await new Promise(r=>setTimeout(r,2500));if(!rc)return;st=await api('/api/receipt/status',{id});if(st.state!=='pending')break;const p=$('#rcProg');if(p)p.style.width=Math.min(95,5+(Date.now()-t0)/1200)+'%';if(Date.now()-t0>300e3)throw new Error(t('rcTimeout'));}
+      const {id}=await api('/api/receipt',{photo:data,candidates:my.cands.map(c=>({id:c.id,name:c.name}))});
+      const t0=Date.now();let st;   // server budget: 420 s per job (receipt.py JOB_BUDGET) – poll up to 600 s
+      while(true){await new Promise(r=>setTimeout(r,2500));if(rc!==my)return;st=await api('/api/receipt/status',{id});if(st.state!=='pending')break;const p=$('#rcProg');if(p)p.style.width=Math.min(95,5+(Date.now()-t0)/2400)+'%';if(Date.now()-t0>600e3)throw new Error(t('rcTimeout'));}
+      if(rc!==my)return;
       if(st.state!=='done')throw new Error((st.result&&st.result.error)||t('rcErr'));
       const r=st.result;
       if(!r.items.length){toast('⚠️ '+t('rcNone'));rcRender('choose');return;}
       for(const it of r.items){it.sel=it.match!=null?String(it.match):'new';if(it.flag==='deposit')it.sel='ignore';}
-      rc.items.push(...r.items);rc.store=rc.store||r.store;rc.date=rc.date||r.date;if(r.total!=null)rc.total=r.total;
+      my.items.push(...r.items);my.store=my.store||r.store;my.date=my.date||r.date;if(r.total!=null)my.total=r.total;
       toast(t('rcMatched').replace('{n}',r.items.filter(i=>i.match!=null).length).replace('{m}',r.items.length));
       rcRender('review');
-    }catch(e){toast('⚠️ '+(/tesseract/.test(e.message)?t('rcNoOcr'):e.message));if(rc)rcRender(rc.items.length?'review':'choose');}
+    }catch(e){if(rc!==my)return;toast('⚠️ '+(/tesseract/.test(e.message)?t('rcNoOcr'):e.message));rcRender(rc.items.length?'review':'choose');}
   };img.src=url;}
 function rcReview(){
   const b=$('#rcBody');const used=new Set(rc.items.map(i=>i.sel));
@@ -864,7 +865,7 @@ function rcReview(){
       <select data-k="${k}" onchange="rcSel(this)">${opts(i)}</select></div>
       <input class="rcp" inputmode="decimal" data-k="${k}" value="${i.price==null?'':i.price.toFixed(2).replace('.',',')}" placeholder="0,00" onchange="rcPrice(this)"></div>`).join('');
   const sum=rcSum();const tot=rc.total;const ok=tot!=null&&Math.abs(sum-tot)<0.015;
-  b.innerHTML=`<div class="row2" style="gap:8px;margin-bottom:8px"><label class="xs mut" style="flex:2">${t('rcStore')}<input id="rcStore" maxlength="60" value="${esc(rc.store)}" style="width:100%"></label><label class="xs mut" style="flex:1">${t('rcDate')}<input id="rcDate" value="${esc(rc.date)}" placeholder="JJJJ-MM-TT" style="width:100%"></label></div>
+  b.innerHTML=`<div class="row2" style="gap:8px;margin-bottom:8px"><label class="xs mut" style="flex:2">${t('rcStore')}<input id="rcStore" maxlength="60" value="${esc(rc.store)}" style="width:100%" oninput="rc.store=this.value"></label><label class="xs mut" style="flex:1">${t('rcDate')}<input id="rcDate" value="${esc(rc.date)}" placeholder="JJJJ-MM-TT" style="width:100%" oninput="rc.date=this.value"></label></div>
     <label class="xs mut">${t('rcSum')}<input id="rcTotal" inputmode="decimal" value="${tot!=null?tot.toFixed(2).replace('.',','):''}" placeholder="0,00" style="width:120px;margin-left:8px" onchange="rc.total=rcNum(this.value);rcRender('review')"></label>
     <div class="xs ${ok?'acc':'warn'}" style="margin:4px 0 10px">${t('rcLinesSum')} ${eur(sum)} · ${ok?t('rcOk'):t('rcDiff')}</div>
     <div class="xs mut" style="margin-bottom:4px">${t('rcLines')}</div>${rows}
@@ -875,7 +876,7 @@ function rcSum(){return Math.round(rc.items.filter(i=>i.sel!=='ignore'&&i.price!
 function rcSel(s){rc.items[+s.dataset.k].sel=s.value;rcRender('review');}
 function rcPrice(inp){rc.items[+inp.dataset.k].price=rcNum(inp.value);if(rc.items[+inp.dataset.k].price!=null)rc.items[+inp.dataset.k].flag='';rcRender('review');}
 async function rcApply(){
-  const store=$('#rcStore').value.trim().slice(0,60),date=$('#rcDate').value.trim();const total=rcNum($('#rcTotal').value);
+  const store=(rc.store||'').trim().slice(0,60),date=(rc.date||'').trim();const total=rcNum($('#rcTotal').value);
   const upd=[],extra=[],learnMap={};
   for(const i of rc.items){if(i.sel==='ignore'||i.price==null)continue;
     if(i.sel==='new')extra.push({name:i.name.slice(0,80),price:i.price,store,bought:true,cur:'EUR'});

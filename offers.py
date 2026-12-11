@@ -472,7 +472,8 @@ def refresh_catalog(zips=None, force=False):
     """Fetch/refresh the per-postcode catalogs for the current postcodes (skips ones younger than 20 h unless forced)."""
     zips = zips or current_zips()
     if os.environ.get("SL_NO_BACKGROUND") == "1":     # tests / offline runs: never touch the network
-        print("catalog refresh skipped (SL_NO_BACKGROUND=1)"); return
+        print("catalog refresh skipped (SL_NO_BACKGROUND=1)"); return True
+    ok = True
     for z in zips:
         with _catalog_lock:
             if z in _catalog_building: continue
@@ -487,7 +488,7 @@ def refresh_catalog(zips=None, force=False):
             for o in offs or []: per_store[o.get("store", "?")] = per_store.get(o.get("store", "?"), 0) + 1
             print("catalog", z, "refreshed:", len(offs or []), "offers –", ", ".join(f"{k} {v}" for k, v in sorted(per_store.items())) or "no stores")   # v42: per-store line in the journal
         except Exception as e:
-            _catalog_errors[z] = str(e)[:120]; _catalog_progress.pop(z, None)
+            _catalog_errors[z] = str(e)[:120]; _catalog_progress.pop(z, None); ok = False
             print("catalog", z, "failed:", e)
         finally:
             with _catalog_lock: _catalog_building.discard(z)
@@ -498,9 +499,10 @@ def refresh_catalog(zips=None, force=False):
             _catalog_building.add(name)
         if busy: continue
         try: refresh(force); _catalog_errors.pop(name, None)
-        except Exception as e: _catalog_errors[name] = str(e)[:120]; print(name, "refresh failed:", e)
+        except Exception as e: _catalog_errors[name] = str(e)[:120]; ok = False; print(name, "refresh failed:", e)
         finally:
             with _catalog_lock: _catalog_building.discard(name)
+    return ok                                          # False = at least one source failed (errors are handled, not raised)
 
 
 _cat_cache = {}

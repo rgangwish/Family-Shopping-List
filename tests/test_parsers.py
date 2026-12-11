@@ -111,10 +111,15 @@ def _capped():
     except _BR: return True
 check("gzip bomb (19 KB -> 20 MB) is capped", _capped())
 check("normal gzip page still inflates", meals._inflate(gzip.compress(b"<html>ok</html>"), "gzip") == b"<html>ok</html>")
-check("session expiry: old 'created' expires", sessions.expired({"created": "2020-01-01 00:00", "seen": "2026-12-01 00:00"}))
-check("session expiry: idle phone expires", sessions.expired({"created": "2026-11-01 00:00", "seen": "2026-01-01 00:00"}))
-check("session expiry: fresh session lives", not sessions.expired({"created": time.strftime("%Y-%m-%d %H:%M"), "seen": time.strftime("%Y-%m-%d %H:%M")}))
+_sd, _si = sessions.SESSION_DAYS, sessions.SESSION_IDLE_DAYS
+sessions.SESSION_DAYS, sessions.SESSION_IDLE_DAYS = 365, 90            # fixed policy – independent of the environment
+_ago = lambda days: time.strftime("%Y-%m-%d %H:%M", time.localtime(time.time() - days * 86400))   # stamps relative to now – never age out
+check("session expiry: old 'created' expires (absolute)", sessions.expired({"created": _ago(366), "seen": _ago(1)}))
+check("session expiry: idle phone expires (inactivity only)", sessions.expired({"created": _ago(100), "seen": _ago(91)}))
+check("session expiry: active old session lives", not sessions.expired({"created": _ago(300), "seen": _ago(1)}))
+check("session expiry: fresh session lives", not sessions.expired({"created": _ago(0), "seen": _ago(0)}))
 check("session expiry: garbage stamps count as expired", sessions.expired({}))
+sessions.SESSION_DAYS, sessions.SESSION_IDLE_DAYS = _sd, _si
 
 print("\n" + ("ALL GOOD" if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)
