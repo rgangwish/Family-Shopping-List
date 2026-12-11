@@ -206,7 +206,12 @@ def meta_info():
             "storeList": store_inventory(), "hiddenStores": hidden_stores(), "expertBranch": load_settings().get("expert_branch", ""),
             "donate": os.environ.get("DONATE_URL", "https://ko-fi.com/rgangwish"), "version": APP_VERSION,
             "aisle": load_settings().get("aisle", {}), "staples": load_settings().get("staples", []),
-            "source": source_health(current_zips())}
+            "source": source_health(current_zips()), "ocr": _ocr_ok()}
+
+
+def _ocr_ok():
+    import shutil
+    return shutil.which("tesseract") is not None
 
 
 SLIM_DROP = ("url", "byStore", "volume", "oldPrice")

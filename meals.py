@@ -220,25 +220,94 @@ class _SafeRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-_safe_opener = urllib.request.build_opener(_SafeRedirect)
+def _pinned_ips(hostname):
+    """Resolve once, validate *every* address, return them all (DNS-rebinding guard: the addresses that passed the check
+    are the only ones that get a connection – a second lookup never happens; the list is tried in order)."""
+    import ipaddress, socket
+    try: infos = socket.getaddrinfo(hostname, None, type=socket.SOCK_STREAM)
+    except socket.gaierror: raise BadRequest("Adresse nicht gefunden")
+    ips = []
+    for fam, _, _, _, sa in infos:
+        ip = ipaddress.ip_address(sa[0])
+        if not ip.is_global or ip.is_multicast or ip.is_reserved or ip in ipaddress.ip_network("100.64.0.0/10"):
+            raise BadRequest("Link nicht erlaubt")
+        if sa[0] not in ips: ips.append(sa[0])
+    if not ips: raise BadRequest("Adresse nicht gefunden")
+    return ips
+
+
+def _pinned_ip(hostname):
+    return _pinned_ips(hostname)[0]
+
+
+def _connect_pinned(host, port, timeout):
+    import socket
+    err = None
+    for ip in _pinned_ips(host):                     # try every validated address, no re-resolve
+        try: return socket.create_connection((ip, port), timeout)
+        except OSError as e: err = e
+    raise err or OSError("connect failed")
+
+
+import http.client as _hc, ssl as _ssl
+
+
+class _PinnedHTTP(_hc.HTTPConnection):
+    def connect(self):
+        self.sock = _connect_pinned(self.host, self.port, self.timeout)
+
+
+class _PinnedHTTPS(_hc.HTTPSConnection):
+    def connect(self):
+        ctx = self._context if hasattr(self, "_context") else _ssl.create_default_context()
+        if getattr(self, "_tunnel_host", None):       # HTTPS through an operator-configured proxy: CONNECT, then TLS to the (validated) recipe host
+            import socket
+            self.sock = socket.create_connection((self.host, self.port), self.timeout)
+            self._tunnel()
+            self.sock = ctx.wrap_socket(self.sock, server_hostname=self._tunnel_host)
+            return
+        self.sock = ctx.wrap_socket(_connect_pinned(self.host, self.port, self.timeout), server_hostname=self.host)
+
+
+class _PinnedHandler(urllib.request.HTTPHandler, urllib.request.HTTPSHandler):
+    def http_open(self, req):
+        if req.has_proxy(): return self.do_open(_hc.HTTPConnection, req)   # plain-http proxy resolves the host itself; _safe_url still validated it
+        return self.do_open(_PinnedHTTP, req)
+    def https_open(self, req): return self.do_open(_PinnedHTTPS, req, context=_ssl.create_default_context())
+
+
+_safe_opener = urllib.request.build_opener(_PinnedHandler, _SafeRedirect)
+MAX_PAGE = 3_000_000
+
+
+def _inflate(raw, enc):
+    """Decompress with a hard cap on the *output* (a 3 MB gzip bomb must not become 3 GB of RAM); truncated streams are rejected."""
+    import zlib
+    try:
+        if enc == "gzip" or raw[:2] == b"\x1f\x8b":
+            import gzip, io
+            out = gzip.GzipFile(fileobj=io.BytesIO(raw)).read(MAX_PAGE + 1)
+        elif enc == "deflate":
+            d = zlib.decompressobj(-zlib.MAX_WBITS)
+            out = d.decompress(raw, MAX_PAGE + 1)
+            if len(out) <= MAX_PAGE and not d.eof: raise BadRequest("Seite unvollständig")
+        else:
+            return raw                                   # 'br' is never requested (Accept-Encoding: identity)
+    except (EOFError, OSError, zlib.error):
+        raise BadRequest("Seite unvollständig")
+    if len(out) > MAX_PAGE: raise BadRequest("Seite zu groß")
+    return out
 
 
 def fetch_recipe_page(url):
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36",
-                                               "Accept": "text/html,application/xhtml+xml", "Accept-Language": "de,en;q=0.8"})
+                                               "Accept": "text/html,application/xhtml+xml", "Accept-Language": "de,en;q=0.8", "Accept-Encoding": "identity"})
     with _safe_opener.open(req, timeout=20) as r:
-        if int(r.headers.get("Content-Length") or 0) > 3_000_000:
+        if int(r.headers.get("Content-Length") or 0) > MAX_PAGE:
             raise BadRequest("Seite zu groß")
-        raw = r.read(3_000_000)
-        enc = (r.headers.get("Content-Encoding") or "").lower()
-        if enc == "gzip" or raw[:2] == b"\x1f\x8b":
-            import gzip; raw = gzip.decompress(raw)
-        elif enc == "br":
-            try:
-                import brotli; raw = brotli.decompress(raw)
-            except Exception: pass
-        elif enc == "deflate":
-            import zlib; raw = zlib.decompress(raw, -zlib.MAX_WBITS)
+        raw = r.read(MAX_PAGE + 1)
+        if len(raw) > MAX_PAGE: raise BadRequest("Seite zu groß")
+        raw = _inflate(raw, (r.headers.get("Content-Encoding") or "").lower())
         return raw.decode(r.headers.get_content_charset() or "utf-8", "ignore")
 
 

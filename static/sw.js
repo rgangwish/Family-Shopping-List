@@ -1,5 +1,5 @@
 // Service worker: app shell cached for instant start; API network-first with cached fallback (read-only offline).
-const V = 'sl-v41';
+const V = 'sl-v42';
 const SHELL = ['/', '/static/icon-192.png', '/static/icon-512.png'];
 // Only these read-only endpoints are kept for offline use in the shop. Everything else (auth, devices, backups, manifest …) is network-only.
 const OFFLINE_OK = ['/api/boot', '/api/items', '/api/meta', '/api/history', '/api/recipes', '/api/shops', '/api/settings', '/api/catalog', '/api/results', '/api/profiles'];

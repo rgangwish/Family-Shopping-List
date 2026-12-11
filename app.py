@@ -12,6 +12,7 @@ from offers import *
 from offers import _route_profile
 import sessions
 import core
+import receipt
 from shops import shops_view, add_shop, update_shop, delete_shop, list_shops, suggestions_for, SHOP_CATS
 from setup_page import setup_html
 import invites
@@ -65,17 +66,24 @@ def scheduler():
             except Exception as e: print("refresh failed:", e)
         if not ing_cache_fresh():
             warm_ingredient_deals()
+    retry_at, retries = None, 0
     while True:
-        wait = max(5, next_auto_ts() - time.time())
-        print(f"Next automatic refresh: {next_auto_str()}")
+        target = next_auto_ts() if retry_at is None else min(next_auto_ts(), retry_at)
+        wait = max(5, target - time.time())
+        print(f"Next automatic refresh: {next_auto_str()}" + (f" (retry in {int(wait // 60)} min, attempt {retries})" if retry_at else ""))
         time.sleep(wait)
+        failed = False
         for pid in profile_ids():
             set_profile(pid)
             try:
-                refresh_catalog()
+                if refresh_catalog() is False: failed = True       # per-source failures are handled inside, reported via the return value
                 run_price_search(load_items()); print(f"[{pid}] Weekly refresh done", time.strftime("%Y-%m-%d %H:%M"))
             except Exception as e:
-                print("weekly refresh failed:", e)
+                failed = True; print(f"[{pid}] weekly refresh failed:", e)
+        if failed and retries < 6:                        # v42: a missed/failed weekly fetch is retried hourly (6x) instead of waiting a week
+            retries += 1; retry_at = time.time() + 3600
+        else:
+            retry_at, retries = None, 0
         time.sleep(60)
 
 
@@ -102,7 +110,7 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(self), payment=(), usb=()")
         self.send_header("Content-Security-Policy",
                          "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
-                         "img-src 'self' data: https://mg2de.b-cdn.net https://www.norma-online.de https://asset.action.com https://www.globus-baumarkt.de https://cdn.expert.de; connect-src 'self'; manifest-src 'self'; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'")
+                         "img-src 'self' data: blob: https://mg2de.b-cdn.net https://www.norma-online.de https://asset.action.com https://www.globus-baumarkt.de https://cdn.expert.de; connect-src 'self'; manifest-src 'self'; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'")
         for k, v in (extra or {}).items():
             self.send_header(k, v)
 
@@ -121,12 +129,12 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
-    def _body(self):
+    def _body(self, limit=None):
         if self.command != "POST":
             raise BadRequest("use POST")            # v41: mutations are POST only – no GET ?data= tunnel any more
         try: n = int(self.headers.get("Content-Length") or 0)
         except ValueError: raise BadRequest("bad Content-Length")
-        if n < 0 or n > MAX_BODY:
+        if n < 0 or n > (limit or MAX_BODY):
             raise BadRequest("request too large")
         raw = self.rfile.read(n).decode("utf-8", "replace") or "{}"
         try:
@@ -711,6 +719,19 @@ class H(BaseHTTPRequestHandler):
                     if not chk: i.pop("tag", None)   # recipe tag is only meaningful while it is on the list
             save_items(items)
             return self._json(items)
+        if p == "/api/receipt":       # v42: {photo: dataURL (≤ ~1 MB), candidates:[{id,name}]} -> {id}; OCR runs in the background
+            d = self._body(limit=RECEIPT_MAX_BODY)
+            try: jid = receipt.start_job(d.get("photo"), d.get("candidates"))
+            except ValueError as e: raise BadRequest(str(e))
+            return self._json({"id": jid, "ok": True})
+        if p == "/api/receipt/status":   # {id} -> {state: pending|done|error|unknown, result}
+            d = self._body()
+            return self._json(receipt.job_status(d.get("id", "")))
+        if p == "/api/receipt/learn":    # {map: {receipt name: item name}} – remembered for the next receipt
+            d = self._body()
+            mp = d.get("map")
+            if not isinstance(mp, dict) or len(mp) > 200: raise BadRequest("map must be an object")
+            return self._json({"ok": True, "n": receipt.learn(mp)})
         if p == "/api/history":       # trip log: {stores:[..], lines:[{name,price,store,bought}], km, fuel, note}
             d = self._body()
             hist = load_history()
@@ -732,7 +753,7 @@ class H(BaseHTTPRequestHandler):
                     "stores": [str(x)[:60] for x in (d.get("stores") or [])[:8]], "lines": lines, "goods": goods,
                     "usd": round(sum(l["price"] for l in lines if l["bought"] and l["cur"] == "USD"), 2),
                     "km": round(num("km", 2000), 1), "fuel": round(num("fuel", 500), 2), "saved": round(num("saved", 5000), 2),
-                    "zip": first_zip(), "note": str(d.get("note", ""))[:200]}
+                    "zip": first_zip(), "note": str(d.get("note", ""))[:200], "receipt": bool(d.get("receipt"))}
             if d.get("paid") is not None:                      # receipt total (what you really paid)
                 try: trip["paid"] = round(max(0.0, min(float(d["paid"]), 99999)), 2)
                 except (TypeError, ValueError): raise BadRequest("paid must be a number")
@@ -1046,6 +1067,19 @@ if __name__ == "__main__":
         print("background jobs disabled (SL_NO_BACKGROUND=1)")
     class Server(ThreadingHTTPServer):
         daemon_threads = True
+        request_queue_size = 32
+        _slots = threading.BoundedSemaphore(int(os.environ.get("SL_MAX_WORKERS", "24")))   # v42: bounded worker pool – no thread per connection without limit
+        def process_request(self, request, client_address):
+            if not self._slots.acquire(timeout=float(os.environ.get("SL_ADMIT_TIMEOUT", "10"))):   # all workers busy that long: fail fast instead of piling up threads
+                try:
+                    request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nRetry-After: 5\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                except OSError: pass
+                self.shutdown_request(request); return
+            try: super().process_request(request, client_address)
+            except Exception: self._slots.release(); raise
+        def process_request_thread(self, request, client_address):
+            try: super().process_request_thread(request, client_address)
+            finally: self._slots.release()
         def handle_error(self, request, client_address):   # dropped/half-open connections are not worth a stack trace
             import sys as _s
             et, ev = _s.exc_info()[:2]

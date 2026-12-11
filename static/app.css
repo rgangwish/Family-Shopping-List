@@ -265,3 +265,5 @@
 
 .fam{margin-bottom:10px}.fam .prow+.prow{margin-top:6px}.prow.sub{margin-left:1.6em}.prow .tag.fam{color:var(--mut);border-color:var(--line)}
 .addmem{display:block;width:100%;margin:6px 0 0;padding:.55em .8em;border:1.5px dashed var(--line);border-radius:12px;background:transparent;color:var(--acc);font:inherit;font-weight:600;cursor:pointer;text-align:left}.addmem.join{color:var(--mut);margin-top:10px}
+
+.rcrow{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line)}.rcrow.off{opacity:.45}.rcrow .rcl{flex:1;min-width:0}.rcrow .rcl b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rcrow select{width:100%;margin-top:4px;font-size:.9em}.rcrow .rcp{width:72px;text-align:right}

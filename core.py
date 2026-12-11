@@ -90,6 +90,7 @@ def read_json(path, default):
             return default
 APP_PIN = "" if os.environ.get("DEMO") == "1" else os.environ.get("APP_PIN", "").strip()   # optional: protect the app with a PIN (recommended when shared via internet). DEMO=1 never asks.
 MAX_BODY = 256 * 1024   # POST bodies (recipe builder photos ≤ ~180 KB data URL); GET ?data= stays at 8 KB
+RECEIPT_MAX_BODY = 1200 * 1024   # v42: receipt photos (client downsizes to 2000 px grey JPEG ≈ 500 KB, base64 ≈ 700 KB)
 MAX_ITEMS = 500
 STR_MAX = 120
 class BadRequest(Exception):
@@ -331,7 +332,7 @@ CACHE_FILE = "offers_cache.json"
 # small villages – add the towns you actually drive to).
 DEFAULT_ZIPS = ",".join(z for z in re.split(r"[,\s;]+", os.environ.get("HOME_ZIPS", os.environ.get("ZIPS", ""))) if re.fullmatch(r"\d{5}", z))
 SETTINGS_FILE = "settings.json"
-APP_VERSION = "41"
+APP_VERSION = "42"
 
 
 def load_settings():
