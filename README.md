@@ -39,8 +39,13 @@ Built for German supermarkets (that's where the flyer data comes from), but the 
 
 Try it without any setup:
 
+Linux / macOS:
 ```
 git clone https://github.com/rgangwish/Family-Shopping-List.git && cd Family-Shopping-List && DEMO=1 python3 app.py
+```
+Windows (PowerShell):
+```
+git clone https://github.com/rgangwish/Family-Shopping-List.git; cd Family-Shopping-List; $env:DEMO="1"; python app.py
 ```
 then open http://localhost:8000 (sample household, fake catalog, no PIN, nothing written outside `demo_data/`).
 

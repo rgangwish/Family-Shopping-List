@@ -477,6 +477,9 @@ class H(BaseHTTPRequestHandler):
             return None   # client went away (closed tab / timeout) – nothing to answer
         except BadRequest as e:
             return self._json({"error": str(e)}, 400)
+        except urllib.error.URLError as e:                     # upstream unreachable / offline mode – not a bug, no stack trace
+            print("upstream unavailable:", e.reason)
+            return self._json({"error": "offline"}, 503)
         except Exception as e:
             import traceback; traceback.print_exc()
             return self._json({"error": "internal error"}, 500)   # no stack traces / internals to the client
@@ -1047,7 +1050,7 @@ class H(BaseHTTPRequestHandler):
         try:
             if os.path.exists(path) and os.path.getsize(path) > 1_000_000:
                 os.replace(path, path + ".1")          # keep one rotated copy
-            with open(path, "a") as f:
+            with open(path, "a", encoding="utf-8", errors="replace") as f:
                 line = re.sub(r"\?[^ \"]*", "?…", fmt % a)          # strip query strings: PINs / tunnelled bodies never hit the log
                 f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + line[:300] + "\n")
         except OSError:
@@ -1057,7 +1060,7 @@ class H(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8000"))
     if DEMO:
-        import demo; demo.seed(); os.environ["SL_NO_BACKGROUND"] = "1"
+        import demo; demo.seed()
         print("DEMO MODE: sample household in demo_data/ (delete the folder to reset), no PIN, no network jobs")
     print(f"Einkaufsliste on http://0.0.0.0:{port}" + ("  [PIN protected]" if APP_PIN else "  [WARNING: no PIN – anyone on the network can edit. Set APP_PIN=1234]"))
     if os.environ.get("SL_NO_BACKGROUND") != "1":     # tests start the server without network jobs

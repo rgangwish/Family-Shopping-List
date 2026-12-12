@@ -700,6 +700,7 @@ def query_catalog(q="", store="", cat="", sort="discount", offset=0, limit=60, g
 def mg_search(query, limit=40):
     """Search all ZIPS, merge, de-duplicate by offer id."""
     seen, raw = set(), []
+    if OFFLINE: return []                                        # offline / demo: nothing to search, no 50 "failed" log lines
     for z in current_zips_from(load_settings()["zips"])[:3]:     # home postcodes only – radius/extra postcodes come from the local catalog
         params = urllib.parse.urlencode({"as": "web", "q": query, "zipCode": z, "limit": limit, "offset": 0})
         req = urllib.request.Request(f"{MG_API}?{params}", headers=MG_HEADERS)
