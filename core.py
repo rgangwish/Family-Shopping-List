@@ -6,6 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # SL_OFFLINE=1 (implied by SL_NO_BACKGROUND=1, which the test suites set): refuse every outbound HTTP request.
 # Tests must behave the same on a laptop without internet and on a CI runner with it – otherwise real geocoding /
 # routing answers change timings and state mid-test. The app degrades gracefully: features just report "unavailable".
+if os.environ.get("DEMO") == "1": os.environ["SL_NO_BACKGROUND"] = "1"   # demo = no network at all; must be set before the check below
 if os.environ.get("SL_OFFLINE") == "1" or os.environ.get("SL_NO_BACKGROUND") == "1":
     class _OfflineHandler(urllib.request.BaseHandler):
         handler_order = 100

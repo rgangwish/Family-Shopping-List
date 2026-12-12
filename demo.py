@@ -23,9 +23,9 @@ def seed(force=False):
     if os.path.exists(os.path.join(home, "items.json")) and not force:
         return False
     os.makedirs(home, exist_ok=True)
-    json.dump([{"id": "home", "name": "Demo-Familie", "emoji": "🏠", "primary": True}], open(PROFILES_FILE, "w"), ensure_ascii=False)
-    json.dump({"zips": "54534", "home_zips": "54534", "radius": 0, "lang": "de"}, open(os.path.join(home, "settings.json"), "w"))
-    json.dump(SAMPLE_ITEMS, open(os.path.join(home, "items.json"), "w"), ensure_ascii=False)
+    json.dump([{"id": "home", "name": "Demo-Familie", "emoji": "🏠", "primary": True}], open(PROFILES_FILE, "w", encoding="utf-8"), ensure_ascii=False)
+    json.dump({"zips": "54534", "home_zips": "54534", "radius": 0, "lang": "de"}, open(os.path.join(home, "settings.json"), "w", encoding="utf-8"))
+    json.dump(SAMPLE_ITEMS, open(os.path.join(home, "items.json"), "w", encoding="utf-8"), ensure_ascii=False)
     fx = os.path.join(HERE, "tests", "fixtures", "offers_cache.json")
     if os.path.exists(fx):                       # fake catalog, validity shifted to this week
         c = json.load(open(fx, encoding="utf-8"))
@@ -34,13 +34,30 @@ def seed(force=False):
             for o in res.get("offers", []) + list(res.get("byStore", {}).values()):
                 o["from"], o["to"] = today, nxt
         c["updated"] = time.strftime("%Y-%m-%d %H:%M"); c["updated_ts"] = time.time()
-        json.dump(c, open(os.path.join(home, "offers_cache.json"), "w"), ensure_ascii=False)
+        json.dump(c, open(os.path.join(home, "offers_cache.json"), "w", encoding="utf-8"), ensure_ascii=False)
+        # weekly deals catalog for the Deals tab (same synthesis the e2e harness uses) – valid this week, no network
+        from offers import CATALOG_DIR
+        cats = ["Milch", "Käse", "Butter", "Brot", "Obst", "Gemüse", "Getränke", "Süßes"]
+        offs, n = [], 0
+        for res in c["results"].values():
+            for o in res.get("offers", []):
+                n += 1
+                offs.append({**o, "id": 90000000 + n, "ind": n, "cat": cats[n % len(cats)], "catId": 100 + n % len(cats),
+                             "from": today, "to": nxt, "img": False, "zip": "54534"})
+        for i, (store, prod) in enumerate((("Lidl", "Äpfel Elstar"), ("ALDI SÜD", "Coca-Cola"), ("PENNY", "Schokolade Vollmilch"), ("REWE", "Zahnpasta"),
+                                           ("Kaufland", "Bananen"), ("Lidl", "Mineralwasser"), ("EDEKA", "Toilettenpapier"), ("Netto Marken-Discount", "Brot Bauernkruste"))):
+            offs.append({"id": 91000000 + i, "ind": 5000 + i, "store": store, "product": prod, "brand": "", "desc": prod, "price": 0.99 + i, "oldPrice": 1.49 + i,
+                         "refPrice": 0.99 + i, "unit": "kg", "volume": 1.0, "pack": "1 kg", "cat": prod.split()[0], "catId": None, "from": today, "to": nxt,
+                         "loyalty": False, "img": False, "zip": "54534"})
+        os.makedirs(CATALOG_DIR, exist_ok=True)
+        json.dump({"zip": "54534", "ts": time.time(), "partial": False, "updated": time.strftime("%Y-%m-%d %H:%M"), "offers": offs},
+                  open(os.path.join(CATALOG_DIR, "54534.json"), "w", encoding="utf-8"), ensure_ascii=False)
     hist = []
     for d, paid, goods in ((9, 41.20, 38.90), (5, 27.35, 29.10), (2, 55.00, 52.40)):
         ts = time.strftime("%Y-%m-%d %H:%M", time.localtime(time.time() - d * 86400))
         hist.append({"id": f"demo{d}", "ts": ts, "stores": ["Lidl"], "lines": [{"name": "Milch", "price": 0.99, "store": "Lidl", "bought": True, "cur": "EUR"}],
                      "goods": goods, "paid": paid, "usd": 0, "km": 4.2, "fuel": 0.45, "saved": 1.8, "zip": "54534", "note": "Demo"})
-    json.dump(hist, open(os.path.join(home, "history.json"), "w"), ensure_ascii=False)
+    json.dump(hist, open(os.path.join(home, "history.json"), "w", encoding="utf-8"), ensure_ascii=False)
     return True
 
 
