@@ -1,5 +1,5 @@
-#!/usr/bin/env python3
-"""Einkaufsliste – family shopping list + local weekly-offer price finder (self-hosted).
+﻿#!/usr/bin/env python3
+"""Einkaufsliste â€“ family shopping list + local weekly-offer price finder (self-hosted).
 Run:  python3 app.py   -> http://0.0.0.0:8000
 Data: items.json (your list), offers_cache.json (last search results)
 """
@@ -53,7 +53,7 @@ def scheduler():
         with _health_lock: HEALTH["offers"] = {"ok": True, "ts": c0["updated"], "err": ""}
     if (c0.get("diesel") or {}).get("updated") and "diesel" not in HEALTH:
         with _health_lock: HEALTH["diesel"] = {"ok": True, "ts": c0["diesel"]["updated"], "err": ""}
-    for pid in profile_ids():                       # 1) catalogs first – the price search below also reads them
+    for pid in profile_ids():                       # 1) catalogs first â€“ the price search below also reads them
         set_profile(pid)
         try: refresh_catalog()
         except Exception as e: print(f"[{pid}] catalog refresh failed:", e)
@@ -131,7 +131,7 @@ class H(BaseHTTPRequestHandler):
 
     def _body(self, limit=None):
         if self.command != "POST":
-            raise BadRequest("use POST")            # v41: mutations are POST only – no GET ?data= tunnel any more
+            raise BadRequest("use POST")            # v41: mutations are POST only â€“ no GET ?data= tunnel any more
         try: n = int(self.headers.get("Content-Length") or 0)
         except ValueError: raise BadRequest("bad Content-Length")
         if n < 0 or n > (limit or MAX_BODY):
@@ -276,7 +276,7 @@ class H(BaseHTTPRequestHandler):
         return ""
 
     def _profiles_info(self):
-        """Only families this device has unlocked (or that have no family PIN) – other families stay invisible."""
+        """Only families this device has unlocked (or that have no family PIN) â€“ other families stay invisible."""
         out = []; prs = load_profiles()
         for pr in prs:
             if not self._family_ok(pr, prs): continue
@@ -289,7 +289,7 @@ class H(BaseHTTPRequestHandler):
 
     def _client(self):
         """Client key for rate limiting. Only when the TCP peer is a local proxy (Tailscale serve / reverse proxy on
-        loopback) is X-Forwarded-For consulted, and then only its *last* hop – the one the trusted proxy appended –
+        loopback) is X-Forwarded-For consulted, and then only its *last* hop â€“ the one the trusted proxy appended â€“
         so a client cannot rotate buckets by sending its own X-Forwarded-For."""
         ip = self.client_address[0]
         fwd = self.headers.get("X-Forwarded-For", "")
@@ -303,7 +303,7 @@ class H(BaseHTTPRequestHandler):
         """429 + Retry-After when this client has failed too many PIN attempts; None when the attempt may proceed."""
         wait = max(auth_delay(self._client()), auth_delay("*global*"))
         if wait:
-            b = json.dumps({"error": f"too many attempts – wait {wait} s", "retry": wait}).encode()
+            b = json.dumps({"error": f"too many attempts â€“ wait {wait} s", "retry": wait}).encode()
             self.send_response(429); self._headers("application/json; charset=utf-8", len(b), {"Retry-After": str(wait)}); self.end_headers(); self.wfile.write(b)
             return True
         return False
@@ -329,9 +329,9 @@ class H(BaseHTTPRequestHandler):
     def _login_page(self, wrong=False):
         msg = "<p style='color:#b00'>Falsche PIN / wrong PIN</p>" if wrong else ""
         b = f"""<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>Einkaufsliste – PIN</title><body style="font-family:system-ui;background:#f6f7f4;display:flex;justify-content:center;padding-top:15vh">
+<title>Einkaufsliste â€“ PIN</title><body style="font-family:system-ui;background:#f6f7f4;display:flex;justify-content:center;padding-top:15vh">
 <form method=post action=/login style="background:#fff;padding:24px;border-radius:12px;border:1px solid #ddd;text-align:center">
-<h2 style="margin:0 0 12px">🛒 Einkaufsliste</h2>{msg}<input name=pin type=password inputmode=numeric autofocus placeholder="PIN" style="font-size:18px;padding:8px;width:160px;text-align:center">
+<h2 style="margin:0 0 12px">ðŸ›’ Einkaufsliste</h2>{msg}<input name=pin type=password inputmode=numeric autofocus placeholder="PIN" style="font-size:18px;padding:8px;width:160px;text-align:center">
 <br><button style="margin-top:10px;padding:8px 16px;font-size:16px;background:#2f7d4a;color:#fff;border:0;border-radius:8px">OK</button></form>""".encode()
         self.send_response(401 if wrong else 200)
         self._headers("text/html; charset=utf-8", len(b))
@@ -342,7 +342,7 @@ class H(BaseHTTPRequestHandler):
         p = u.path
         set_profile(re.sub(r"[^a-z0-9_-]", "", self.headers.get("X-Profile", ""))[:40])
         if self._gate(p, u): return
-        if p.startswith("/join/"):                          # already inside – nothing to redeem
+        if p.startswith("/join/"):                          # already inside â€“ nothing to redeem
             self.send_response(303); self.send_header("Location", "/"); self.end_headers(); return
         if p == "/invite":
             return self._invite_page(u)
@@ -372,7 +372,7 @@ class H(BaseHTTPRequestHandler):
             return self._safe(lambda: self._json(lookup_barcode(code)))
         if p == "/api/profiles" and "data=" not in (u.query or ""):
             return self._json(self._profiles_info()) if self._authed() else self._json({"error": "PIN required"}, 401)
-        if p == "/setup":                                 # phone onboarding page – public, contains no secrets
+        if p == "/setup":                                 # phone onboarding page â€“ public, contains no secrets
             q = urllib.parse.parse_qs(u.query, max_num_fields=2)
             proto = "https" if (self.headers.get("X-Forwarded-Proto") == "https" or ".ts.net" in (self.headers.get("Host") or "")) else "http"
             host = self.headers.get("Host") or ""
@@ -380,7 +380,7 @@ class H(BaseHTTPRequestHandler):
             base = os.environ.get("PUBLIC_URL") or f"{proto}://{host}"
             b, extra = self._gz(setup_html(base, (q.get("lang") or ["de"])[0]).encode(), {"Cache-Control": "no-cache"})
             self.send_response(200); self._headers("text/html; charset=utf-8", len(b), extra); self.end_headers(); self.wfile.write(b); return
-        if p.startswith("/static/") or p == "/sw.js":   # PWA assets – public (no secrets), long cache except the worker
+        if p.startswith("/static/") or p == "/sw.js":   # PWA assets â€“ public (no secrets), long cache except the worker
             name = os.path.basename(p)
             if not re.fullmatch(r"[A-Za-z0-9_.-]+", name) or ".." in name:
                 return self._json({"error": "not found"}, 404)
@@ -400,7 +400,7 @@ class H(BaseHTTPRequestHandler):
         if not self._authed():
             if p.startswith("/api/"):
                 return self._json({"error": "PIN required"}, 401)
-            # serve the app anyway – it shows its own PIN overlay (works inside iframes without cookies)
+            # serve the app anyway â€“ it shows its own PIN overlay (works inside iframes without cookies)
         if self._authed() and self._unknown_profile(p): return
         if p.startswith("/api/") and p not in ("/api/profiles", "/api/auth", "/api/login") and self._authed():
             why = self._profile_locked()
@@ -459,7 +459,7 @@ class H(BaseHTTPRequestHandler):
             return self._json(readd_suggestions(load_items()))
         elif p == "/api/prices":
             return self._json(price_stats())
-        elif p == "/api/backup":           # only the families this device has unlocked – never other households' data
+        elif p == "/api/backup":           # only the families this device has unlocked â€“ never other households' data
             prs = load_profiles()
             b = make_backup_zip([x["id"] for x in prs if self._family_ok(x, prs)])
             self.send_response(200)
@@ -474,7 +474,7 @@ class H(BaseHTTPRequestHandler):
         try:
             return fn()
         except (BrokenPipeError, ConnectionResetError):
-            return None   # client went away (closed tab / timeout) – nothing to answer
+            return None   # client went away (closed tab / timeout) â€“ nothing to answer
         except BadRequest as e:
             return self._json({"error": str(e)}, 400)
         except Exception as e:
@@ -520,7 +520,7 @@ class H(BaseHTTPRequestHandler):
             return self._json({"error": "PIN required"}, 401)
         if self._unknown_profile(p): return
         if p == "/api/logout":
-            for tok in {self.headers.get("X-Session", ""), self._cookie_val("sl_session")}:   # header and cookie may differ – kill both
+            for tok in {self.headers.get("X-Session", ""), self._cookie_val("sl_session")}:   # header and cookie may differ â€“ kill both
                 sid = sessions.sid_of(tok)
                 if sid: sessions.revoke(sid)
             b = json.dumps({"ok": True}).encode(); self.send_response(200)
@@ -610,10 +610,10 @@ class H(BaseHTTPRequestHandler):
                     if fam:   # member of an existing family: only its (unlocked) primary may add members
                         if not prim or not is_primary(prim): raise BadRequest("unknown family")
                         if current_profile() != prim["id"] or not self._unlocked(prim): raise BadRequest("only the family's primary profile can add members")
-                    base = re.sub(r"[^a-z0-9]+", "-", name.lower().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")).strip("-") or "p"
+                    base = re.sub(r"[^a-z0-9]+", "-", name.lower().replace("Ã¤", "ae").replace("Ã¶", "oe").replace("Ã¼", "ue").replace("ÃŸ", "ss")).strip("-") or "p"
                     pid, k = base, 2
                     while pid in [x["id"] for x in prs]: pid = f"{base}-{k}"; k += 1
-                    entry = {"id": pid, "name": name, "emoji": v_str(d.get("emoji", "🛒"), 4)}
+                    entry = {"id": pid, "name": name, "emoji": v_str(d.get("emoji", "ðŸ›’"), 4)}
                     if prim: entry["family"] = prim["id"]
                     if re.search(r"[<>&\"'`]", entry["emoji"]): raise BadRequest("emoji must not contain markup")
                     prs.append(entry)
@@ -651,7 +651,7 @@ class H(BaseHTTPRequestHandler):
                 if d.get("unlock"):
                     pr = next((x for x in prs if x["id"] == str(d["unlock"])), None)
                     if self._throttled(): return
-                    if not pr:   # same answer and same cost as a wrong PIN – no profile-id enumeration
+                    if not pr:   # same answer and same cost as a wrong PIN â€“ no profile-id enumeration
                         auth_fail(self._client()); auth_fail("*global*"); time.sleep(1.0); return self._json({"error": "wrong PIN"}, 401)
                     if not pr.get("pin_hash"): return self._json({"token": ""})
                     pin = str(d.get("pin", ""))[:32]
@@ -667,7 +667,7 @@ class H(BaseHTTPRequestHandler):
                     if not self._can_manage(pr, prs): raise BadRequest("unlock first")
                     pin = re.sub(r"\D", "", str(d.get("pin", "")))[:12]
                     if pin and is_primary(pr) and any(is_primary(x) and x["id"] != pr["id"] and x.get("pin_hash") and pin_matches(x, pin) for x in prs):
-                        raise BadRequest("another family already uses this PIN – choose a different one")
+                        raise BadRequest("another family already uses this PIN â€“ choose a different one")
                     if pin: pr["pin_hash"] = pin_hash(pr["id"], pin)
                     else: pr.pop("pin_hash", None)
                     save_profiles(prs)
@@ -709,7 +709,7 @@ class H(BaseHTTPRequestHandler):
             for x in drop: c.get("results", {}).pop(str(x), None)
             save_cache(c)
             return self._json(items)
-        if p == "/api/items/bulk":    # {ids:[...], checked:bool} – one request instead of one per item
+        if p == "/api/items/bulk":    # {ids:[...], checked:bool} â€“ one request instead of one per item
             d = self._body()
             ids = {int(x) for x in (d.get("ids") or [])[:MAX_ITEMS] if str(x).isdigit()}
             chk = bool(d.get("checked"))
@@ -719,7 +719,7 @@ class H(BaseHTTPRequestHandler):
                     if not chk: i.pop("tag", None)   # recipe tag is only meaningful while it is on the list
             save_items(items)
             return self._json(items)
-        if p == "/api/receipt":       # v42: {photo: dataURL (≤ ~1 MB), candidates:[{id,name}]} -> {id}; OCR runs in the background
+        if p == "/api/receipt":       # v42: {photo: dataURL (â‰¤ ~1 MB), candidates:[{id,name}]} -> {id}; OCR runs in the background
             d = self._body(limit=RECEIPT_MAX_BODY)
             try: jid = receipt.start_job(d.get("photo"), d.get("candidates"))
             except ValueError as e: raise BadRequest(str(e))
@@ -727,7 +727,7 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/receipt/status":   # {id} -> {state: pending|done|error|unknown, result}
             d = self._body()
             return self._json(receipt.job_status(d.get("id", "")))
-        if p == "/api/receipt/learn":    # {map: {receipt name: item name}} – remembered for the next receipt
+        if p == "/api/receipt/learn":    # {map: {receipt name: item name}} â€“ remembered for the next receipt
             d = self._body()
             mp = d.get("map")
             if not isinstance(mp, dict) or len(mp) > 200: raise BadRequest("map must be an object")
@@ -766,7 +766,7 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/settings":
             d = self._body()
             st = load_settings()
-            if "home_zips" in d:                 # "make this my home" (Settings → Location)
+            if "home_zips" in d:                 # "make this my home" (Settings â†’ Location)
                 z = v_str(d["home_zips"], 80)
                 if not re.fullmatch(r"\d{5}(\s*,\s*\d{5}){0,7}", z):
                     raise BadRequest("postcode must be 5 digits")
@@ -808,7 +808,7 @@ class H(BaseHTTPRequestHandler):
                 hs = d["hidden_stores"]
                 if not isinstance(hs, list): raise BadRequest("hidden_stores must be a list")
                 st["hidden_stores"] = [v_str(x, 40) for x in hs if isinstance(x, str) and x.strip()][:80]
-            if "store" in d and "enabled" in d:                      # single toggle from Settings → Läden
+            if "store" in d and "enabled" in d:                      # single toggle from Settings â†’ LÃ¤den
                 name = v_str(d["store"], 40, allow_empty=False)
                 cur = [x for x in st.get("hidden_stores", []) if x != name]
                 if not d["enabled"]: cur.append(name)
@@ -1047,8 +1047,8 @@ class H(BaseHTTPRequestHandler):
         try:
             if os.path.exists(path) and os.path.getsize(path) > 1_000_000:
                 os.replace(path, path + ".1")          # keep one rotated copy
-            with open(path, "a") as f:
-                line = re.sub(r"\?[^ \"]*", "?…", fmt % a)          # strip query strings: PINs / tunnelled bodies never hit the log
+            with open(path, "a", encoding="utf-8", errors="replace") as f:
+                line = re.sub(r"\?[^ \"]*", "?â€¦", fmt % a)          # strip query strings: PINs / tunnelled bodies never hit the log
                 f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + line[:300] + "\n")
         except OSError:
             pass
@@ -1059,7 +1059,7 @@ if __name__ == "__main__":
     if DEMO:
         import demo; demo.seed(); os.environ["SL_NO_BACKGROUND"] = "1"
         print("DEMO MODE: sample household in demo_data/ (delete the folder to reset), no PIN, no network jobs")
-    print(f"Einkaufsliste on http://0.0.0.0:{port}" + ("  [PIN protected]" if APP_PIN else "  [WARNING: no PIN – anyone on the network can edit. Set APP_PIN=1234]"))
+    print(f"Einkaufsliste on http://0.0.0.0:{port}" + ("  [PIN protected]" if APP_PIN else "  [WARNING: no PIN â€“ anyone on the network can edit. Set APP_PIN=1234]"))
     if os.environ.get("SL_NO_BACKGROUND") != "1":     # tests start the server without network jobs
         threading.Thread(target=scheduler, daemon=True).start()
         threading.Thread(target=nightly_backup, daemon=True).start()
@@ -1068,7 +1068,7 @@ if __name__ == "__main__":
     class Server(ThreadingHTTPServer):
         daemon_threads = True
         request_queue_size = 32
-        _slots = threading.BoundedSemaphore(int(os.environ.get("SL_MAX_WORKERS", "24")))   # v42: bounded worker pool – no thread per connection without limit
+        _slots = threading.BoundedSemaphore(int(os.environ.get("SL_MAX_WORKERS", "24")))   # v42: bounded worker pool â€“ no thread per connection without limit
         def process_request(self, request, client_address):
             if not self._slots.acquire(timeout=float(os.environ.get("SL_ADMIT_TIMEOUT", "10"))):   # all workers busy that long: fail fast instead of piling up threads
                 try:
