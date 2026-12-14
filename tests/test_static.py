@@ -73,5 +73,16 @@ check("SEC-03A: no GET login form", "method=get action=/login" not in _app and '
 _sw = open(os.path.join(os.path.dirname(__file__), "..", "static", "sw.js"), encoding="utf-8").read()
 check("SEC-07A: service worker uses an allowlist + identity-scoped keys", "OFFLINE_OK" in _sw and "ident(e.request)" in _sw and "webmanifest" not in _sw.split("const SHELL")[1].split("\n")[0])
 check("SEC-22: no GET tunnel left anywhere", "GET_TUNNEL" not in _app and "?data=" not in _js)
+# v44 (audit follow-up): start scripts and docs must not carry a real-looking PIN; pin.txt stays untracked
+import re as _re, glob as _glob
+_root = os.path.join(os.path.dirname(__file__), "..")
+_hard = []
+for _f in _glob.glob(os.path.join(_root, "windows", "*")) + _glob.glob(os.path.join(_root, "linux", "*")) + [os.path.join(_root, "Dockerfile"), os.path.join(_root, "README.md")]:
+    if os.path.basename(_f) == "pin.txt" or not os.path.isfile(_f): continue
+    for _m in _re.finditer(r"APP_PIN\s*=\s*['\"]?(\d{4,})", open(_f, encoding="utf-8", errors="replace").read()):
+        _hard.append((os.path.basename(_f), _m.group(1)))
+check("SEC-30: no hard-coded numeric APP_PIN in scripts/docs", not _hard, _hard)
+check("SEC-30: windows/pin.txt is git-ignored", "windows/pin.txt" in open(os.path.join(_root, ".gitignore"), encoding="utf-8").read())
+check("SEC-30: server_beenden only kills this app's pythonw", "app.py" in open(os.path.join(_root, "windows", "server_beenden.bat"), encoding="utf-8").read() and "taskkill /f /im pythonw.exe" not in open(os.path.join(_root, "windows", "server_beenden.bat"), encoding="utf-8").read())
 print(("ALL GOOD" if not fails else "FAILED: " + ", ".join(fails)))
 sys.exit(1 if fails else 0)

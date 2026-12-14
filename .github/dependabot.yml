@@ -1,9 +1,17 @@
 # v43: keeps the pinned base image digest and the CI actions current – one small PR per update, CI runs on it.
+# v44: the Docker update stays on the python:3.12-slim line (digest refreshes only); the app is tested on 3.10–3.13 and a
+# Python major/minor jump is a deliberate decision, not a bot PR.
 version: 2
 updates:
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly }
+    ignore:
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    groups:
+      actions:
+        patterns: ["*"]

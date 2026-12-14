@@ -7,6 +7,7 @@ backup scoping) and – if Playwright is installed – clicks through every tab 
 
     python3 tests/test_e2e.py            # API + UI (UI skipped when playwright is missing)
     python3 tests/test_e2e.py --no-ui    # API only (fast, ~10 s)
+    python3 tests/test_e2e.py --require-ui   # CI: fail instead of skipping when the browser is missing (or SL_REQUIRE_UI=1)
     python3 tests/test_e2e.py --keep     # keep the temp folder for inspection
 
 Exit code 0 = all good, 1 = failures.
@@ -525,14 +526,19 @@ def api_tests(base, app):
 
 # ---------------------------------------------------------------- UI tests (Playwright, optional)
 def ui_tests(base):
+    require = os.environ.get("SL_REQUIRE_UI") == "1" or "--require-ui" in sys.argv     # CI: a missing browser is a failure, not a skip
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
+        if require: check("ui suite available (SL_REQUIRE_UI=1)", False, "playwright package not installed"); return
         skip("ui", "playwright not installed: pip install playwright && python -m playwright install chromium"); return
     print("\n[ui]")
     try:
         with sync_playwright() as p:
-            b = p.chromium.launch()
+            try: b = p.chromium.launch()
+            except Exception as e:
+                if require: check("ui suite available (SL_REQUIRE_UI=1)", False, f"chromium launch failed: {e}"); return
+                skip("ui", f"chromium not launchable: {e}"); return
             ctx = b.new_context(viewport={"width": 390, "height": 844}); pg = ctx.new_page()
             errs, bad = [], []
             pg.on("pageerror", lambda e: errs.append(str(e)))

@@ -1,5 +1,28 @@
 # Einkaufsliste Großlittgen – how to run
 
+## v43.1 – Nachtrag zum Audit (Dezember 2026)
+
+Umsetzung der offenen Punkte aus `docs/SECURITY_AUDIT_2026-12.md` (außer CSP, das ein eigener Schritt bleibt).
+
+- **Browser-Tests laufen jetzt in CI** (Job Python 3.12: Playwright + Chromium werden installiert; `SL_REQUIRE_UI=1`
+  bzw. `--require-ui` macht einen fehlenden Browser zum Fehler statt zum Skip). 171 Checks statt 152; +≈45 s pro Lauf.
+  Der 3.10-Job bleibt API-only.
+- **Threat Model** steht jetzt in `SECURITY.md`: Assets, Vertrauenszonen, was der Code garantiert und was der Betrieb
+  liefern muss, was ausdrücklich außerhalb liegt.
+- **Dependabot:** Docker bleibt auf der `python:3.12-slim`-Linie (nur Digest-Updates; Major/Minor ignoriert), Action-Bumps
+  kommen gebündelt in einer PR.
+- **Start-Skripte (`windows/`) geprüft:**
+  - `start_mac_linux.command` enthielt eine **fest eingetragene PIN** (`355049`) im öffentlichen Repo → fragt jetzt
+    wie die Windows-Variante (oder liest `windows/pin.txt`, das git-ignoriert ist). *Wer diese PIN produktiv nutzt:
+    bitte ändern.*
+  - `server_beenden.bat` beendete **alle** `pythonw.exe` → nur noch Prozesse, deren Kommandozeile `app.py` enthält.
+  - `start_windows.bat` liest optional `windows/pin.txt`; Prompt-Texte: 4–32 Zeichen, leer = nur dieser PC (v43-Verhalten).
+  - `run_hidden.vbs`, `autostart_einrichten.bat`: kein Befund (PIN nur in Prozess-Umgebung, Arbeitsverzeichnis korrekt,
+    keine Ausgabe der PIN). Bekannte Einschränkung: `pythonw` ohne Log – Fehler sind unsichtbar; bei Problemen
+    `start_windows.bat` im Vordergrund nutzen.
+  - Beispiel-PIN in einem alten Changelog-Snippet durch Platzhalter ersetzt.
+- Statischer Test `SEC-30`: keine numerische `APP_PIN=` in Skripten/Doku, `pin.txt` ignoriert, `server_beenden` gezielt.
+
 ## v43 – Härtung nach externem Quellcode-Review (Dezember 2026)
 
 Befunde eines externen Reviews des öffentlichen Repos (Stand 5bb296c). Keiner betrifft ein konkret ausgenutztes Problem, alle
@@ -87,7 +110,7 @@ Description=Einkaufsliste
 After=network-online.target
 [Service]
 WorkingDirectory=/home/pi/shopping
-Environment=APP_PIN=355049
+Environment=APP_PIN=<eure-PIN>
 ExecStart=/usr/bin/python3 app.py
 Restart=always
 User=pi
