@@ -132,6 +132,13 @@ check("join code redacted", _rl('"GET /join/AbC-123_x HTTP/1.1" 200 -') == '"GET
 check("join code + query redacted", "AbC" not in _rl('"GET /join/AbC?pin=1 HTTP/1.1" 302 -'))
 check("query stripped, path kept", _rl('"POST /api/login?pin=9999 HTTP/1.1" 200 -') == '"POST /api/login?… HTTP/1.1" 200 -')
 check("plain path untouched", _rl('"GET /api/items HTTP/1.1" 200 -') == '"GET /api/items HTTP/1.1" 200 -')
+_appsrc = open(os.path.join(ROOT, "app.py"), encoding="utf-8").read()
+check("both PIN logins compare UTF-8 bytes (compare_digest rejects non-ASCII str)",
+      _appsrc.count('hmac.compare_digest(pin.encode("utf-8"), APP_PIN.encode("utf-8"))') == 2 and "compare_digest(pin, APP_PIN)" not in _appsrc)
+if os.name == "posix":
+    import core as _core, tempfile as _tf
+    _tp = os.path.join(_tf.mkdtemp(), "u.json"); _core.write_json(_tp, {"a": 1})
+    check("umask effective at import: write_json creates owner-only files", (os.stat(_tp).st_mode & 0o077) == 0, oct(os.stat(_tp).st_mode))
 import subprocess as _sp, re as _re
 _inst = open(os.path.join(ROOT, "linux", "install.sh"), encoding="utf-8").read()
 _case = _re.search(r"while :; do\n(.*?)\n  done", _inst, _re.S)

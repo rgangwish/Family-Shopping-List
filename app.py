@@ -507,7 +507,7 @@ class H(BaseHTTPRequestHandler):
             form = urllib.parse.parse_qs(self.rfile.read(n).decode("utf-8", "replace"))
             pin = (form.get("pin") or [""])[0]
             if self._throttled(): return
-            if hmac.compare_digest(pin, APP_PIN):
+            if hmac.compare_digest(pin.encode("utf-8"), APP_PIN.encode("utf-8")):
                 auth_ok(self._client())
                 self.send_response(303)
                 self.send_header("Location", "/")
@@ -556,7 +556,7 @@ class H(BaseHTTPRequestHandler):
         if self._throttled(): return
         try: pin = str(self._body().get("pin", ""))[:64]
         except BadRequest: pin = ""
-        if hmac.compare_digest(pin, APP_PIN):
+        if hmac.compare_digest(pin.encode("utf-8"), APP_PIN.encode("utf-8")):
             auth_ok(self._client()); self._new_token = sessions.mint(self.headers.get("User-Agent", ""))
             b = json.dumps({"token": self._new_token}).encode()
             self.send_response(200)
@@ -1063,7 +1063,6 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8000"))
-    if os.name == "posix": os.umask(0o077)                 # data files / logs owner-only (v43); Windows ACLs are untouched
     if DEMO:
         import demo; demo.seed()
         print("DEMO MODE: sample household in demo_data/ (delete the folder to reset), no PIN, no network jobs")
@@ -1079,6 +1078,7 @@ if __name__ == "__main__":
     else:
         print("background jobs disabled (SL_NO_BACKGROUND=1)")
     class Server(ThreadingHTTPServer):
+        address_family = socket.AF_INET6 if ":" in host else socket.AF_INET   # BIND=:: / fd7a:… work too (v43 review)
         daemon_threads = True
         request_queue_size = 32
         _slots = threading.BoundedSemaphore(int(os.environ.get("SL_MAX_WORKERS", "24")))   # v42: bounded worker pool – no thread per connection without limit

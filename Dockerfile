@@ -1,7 +1,8 @@
 # Einkaufsliste – family shopping list. No pip dependencies; all data lives in /data (mount it!).
 #   docker build -t einkaufsliste .
-#   docker run -d -p 127.0.0.1:8000:8000 -e APP_PIN="$(openssl rand -hex 6)" -v einkaufsliste-data:/data einkaufsliste
-#   (publish on the LAN with -p 8000:8000 only behind a firewall / VPN; print the PIN you generated, it is not stored elsewhere)
+#   PIN=$(openssl rand -hex 6); echo "PIN: $PIN"        # keep it – it is not stored anywhere else
+#   docker run -d -p 127.0.0.1:8000:8000 -e APP_PIN="$PIN" -v einkaufsliste-data:/data einkaufsliste
+#   (publish on the LAN with -p 8000:8000 only behind a firewall / VPN)
 #   demo:  docker run --rm -p 127.0.0.1:8000:8000 -e DEMO=1 einkaufsliste
 # Base image pinned by digest; Dependabot (.github/dependabot.yml) opens a PR when a newer 3.12-slim is published.
 FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016

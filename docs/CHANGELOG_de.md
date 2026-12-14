@@ -9,7 +9,9 @@ betreffen Standardwerte, die *andere* Installationen unsicher machen könnten.
   konnte lesen und ändern. Jetzt: ohne PIN `127.0.0.1`, mit PIN (oder `DEMO=1`) wie gewohnt `0.0.0.0`; `BIND=` überschreibt
   explizit. Startmeldung sagt klar, was gilt.
 - **PIN-Regel im Installer:** 4–32 Zeichen, keine Leerzeichen; leer wird nicht mehr akzeptiert. Längere Passphrasen sind
-  erlaubt (die App vergleicht beliebige Zeichenketten).
+  erlaubt; der Vergleich läuft jetzt über UTF-8-Bytes, damit auch Umlaute in einer Passphrase funktionieren (vorher hätte
+  `hmac.compare_digest` bei Nicht-ASCII einen Fehler geworfen).
+- **BIND mit IPv6-Adresse** (z. B. `::` oder die Tailscale-v6-Adresse) wird erkannt.
 - **Einladungs-Codes nicht mehr im access.log:** `/join/<code>` wird als `/join/[redacted]` protokolliert (auch mit Query).
   Wer vor v43 Einladungen verschickt hat und das Log mit anderen Konten geteilt hat: offene Einladungen neu erzeugen.
 - **Dateirechte:** `UMask=0077` im systemd-Dienst, `os.umask(0o077)` beim Start (POSIX), Installer setzt bestehende

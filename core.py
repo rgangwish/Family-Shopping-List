@@ -7,6 +7,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Tests must behave the same on a laptop without internet and on a CI runner with it – otherwise real geocoding /
 # routing answers change timings and state mid-test. The app degrades gracefully: features just report "unavailable".
 if os.environ.get("DEMO") == "1": os.environ["SL_NO_BACKGROUND"] = "1"   # demo = no network at all; must be set before the check below
+if os.name == "posix": os.umask(0o077)     # v43: every file this process creates (profiles, sessions, logs, backups) is owner-only.
+                                           # Must run before anything below writes – migrate_legacy_files() / write_json run at import.
 OFFLINE = os.environ.get("SL_OFFLINE") == "1" or os.environ.get("SL_NO_BACKGROUND") == "1"
 if OFFLINE:
     class _OfflineHandler(urllib.request.BaseHandler):
