@@ -26,10 +26,21 @@ rsync -a --delete \
   "$SRC/" "$DEST/shopping/"
 mkdir -p "$DEST/shopping/profiles" "$DEST/shopping/backups" "$DEST/shopping/catalog"
 chown -R einkauf:einkauf "$DEST"
+# v43: household data is owner-only (other local accounts must not read lists, sessions, logs, backups)
+chmod 750 "$DEST" "$DEST/shopping"
+for d in profiles backups catalog; do chmod -R go-rwx "$DEST/shopping/$d"; done
+for f in profiles.json sessions.json access.json access.log access.log.1 .secret; do [ -e "$DEST/shopping/$f" ] && chmod go-rwx "$DEST/shopping/$f"; done
 
 echo "== PIN"
 if [ ! -f /etc/einkaufsliste.env ]; then
-  read -rp "Family PIN (4-8 digits): " PIN
+  while :; do
+    read -rp "Family PIN or passphrase (4-32 characters, no spaces): " PIN
+    case "$PIN" in
+      *[[:space:]]*|*"'"*|*'"'*) echo "   no spaces or quotes, please";;
+      ????|?????*) [ ${#PIN} -le 32 ] && break; echo "   at most 32 characters";;
+      *) echo "   at least 4 characters";;
+    esac
+  done
   printf 'APP_PIN=%s\nPORT=8000\n# Guests from the internet (tailscale funnel) only get in via an invite link from /invite:\nSL_INVITE_ONLY=1\n' "$PIN" > /etc/einkaufsliste.env
   chmod 600 /etc/einkaufsliste.env
 else

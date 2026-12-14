@@ -7,6 +7,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Tests must behave the same on a laptop without internet and on a CI runner with it – otherwise real geocoding /
 # routing answers change timings and state mid-test. The app degrades gracefully: features just report "unavailable".
 if os.environ.get("DEMO") == "1": os.environ["SL_NO_BACKGROUND"] = "1"   # demo = no network at all; must be set before the check below
+if os.name == "posix": os.umask(0o077)     # v43: every file this process creates (profiles, sessions, logs, backups) is owner-only.
+                                           # Must run before anything below writes – migrate_legacy_files() / write_json run at import.
 OFFLINE = os.environ.get("SL_OFFLINE") == "1" or os.environ.get("SL_NO_BACKGROUND") == "1"
 if OFFLINE:
     class _OfflineHandler(urllib.request.BaseHandler):
@@ -334,7 +336,7 @@ CACHE_FILE = "offers_cache.json"
 # small villages – add the towns you actually drive to).
 DEFAULT_ZIPS = ",".join(z for z in re.split(r"[,\s;]+", os.environ.get("HOME_ZIPS", os.environ.get("ZIPS", ""))) if re.fullmatch(r"\d{5}", z))
 SETTINGS_FILE = "settings.json"
-APP_VERSION = "42"
+APP_VERSION = "43"
 
 
 def load_settings():
@@ -527,3 +529,17 @@ def tracked(key, fn, *a, **k):
         health_fail(key, e); raise
 
 
+def redact_log_line(line):
+    """Access-log hygiene: no query strings (PINs, tunnelled bodies) and no bearer tokens in paths – an invite code in
+    /join/<code> is a live credential until redeemed (v43, external review)."""
+    line = re.sub(r"\?[^ \"]*", "?…", line)
+    return re.sub(r"(/join/)[^ \"/?#]+", r"\1[redacted]", line)
+
+
+def bind_address(app_pin, demo, env=None):
+    """Where to listen. Without a PIN the app is unauthenticated, so it must not be reachable from the network by
+    accident: loopback only (v43, external review). A PIN – or DEMO=1 – enables all interfaces; BIND overrides either way."""
+    env = os.environ if env is None else env
+    explicit = (env.get("BIND") or "").strip()
+    if explicit: return explicit
+    return "0.0.0.0" if (app_pin or demo) else "127.0.0.1"

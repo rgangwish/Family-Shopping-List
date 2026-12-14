@@ -121,5 +121,40 @@ check("session expiry: fresh session lives", not sessions.expired({"created": _a
 check("session expiry: garbage stamps count as expired", sessions.expired({}))
 sessions.SESSION_DAYS, sessions.SESSION_IDLE_DAYS = _sd, _si
 
+# ---- v43 external review: fail-safe bind, log redaction, installer PIN rule
+from core import bind_address as _ba, redact_log_line as _rl
+check("no PIN, no demo -> loopback only", _ba("", False, {}) == "127.0.0.1")
+check("PIN -> all interfaces", _ba("1234", False, {}) == "0.0.0.0")
+check("demo -> all interfaces", _ba("", True, {}) == "0.0.0.0")
+check("BIND overrides (explicit opt-in)", _ba("", False, {"BIND": "0.0.0.0"}) == "0.0.0.0" and _ba("1234", False, {"BIND": "127.0.0.1"}) == "127.0.0.1")
+check("BIND blank is ignored", _ba("", False, {"BIND": "  "}) == "127.0.0.1")
+check("join code redacted", _rl('"GET /join/AbC-123_x HTTP/1.1" 200 -') == '"GET /join/[redacted] HTTP/1.1" 200 -')
+check("join code + query redacted", "AbC" not in _rl('"GET /join/AbC?pin=1 HTTP/1.1" 302 -'))
+check("query stripped, path kept", _rl('"POST /api/login?pin=9999 HTTP/1.1" 200 -') == '"POST /api/login?… HTTP/1.1" 200 -')
+check("plain path untouched", _rl('"GET /api/items HTTP/1.1" 200 -') == '"GET /api/items HTTP/1.1" 200 -')
+_appsrc = open(os.path.join(ROOT, "app.py"), encoding="utf-8").read()
+check("both PIN logins compare UTF-8 bytes (compare_digest rejects non-ASCII str)",
+      _appsrc.count('hmac.compare_digest(pin.encode("utf-8"), APP_PIN.encode("utf-8"))') == 2 and "compare_digest(pin, APP_PIN)" not in _appsrc)
+if os.name == "posix":
+    import core as _core, tempfile as _tf
+    _tp = os.path.join(_tf.mkdtemp(), "u.json"); _core.write_json(_tp, {"a": 1})
+    check("umask effective at import: write_json creates owner-only files", (os.stat(_tp).st_mode & 0o077) == 0, oct(os.stat(_tp).st_mode))
+import subprocess as _sp, re as _re
+_inst = open(os.path.join(ROOT, "linux", "install.sh"), encoding="utf-8").read()
+_case = _re.search(r"while :; do\n(.*?)\n  done", _inst, _re.S)
+check("installer: PIN loop present", bool(_case))
+if _case:
+    _loop = _case.group(1).replace('read -rp "Family PIN or passphrase (4-32 characters, no spaces): " PIN', 'read -r PIN || exit 3')
+    def _pin_ok(v):
+        r = _sp.run(["bash", "-c", "while :; do\n" + _loop + "\ndone; echo OK"], input=v + "\n", capture_output=True, text=True)
+        return r.returncode == 0 and r.stdout.strip().endswith("OK")
+    check("installer rejects empty PIN", not _pin_ok(""))
+    check("installer rejects 3 chars", not _pin_ok("123"))
+    check("installer rejects spaces", not _pin_ok("my pin 1"))
+    check("installer rejects 33 chars", not _pin_ok("x" * 33))
+    check("installer accepts 4 digits", _pin_ok("1234"))
+    check("installer accepts 32-char passphrase", _pin_ok("Korrekt-Pferd-Batterie-Heftklamm"))
+    check("installer loops after a bad value", _sp.run(["bash", "-c", "while :; do\n" + _loop + "\ndone; echo OK"], input="12\n123456\n", capture_output=True, text=True).stdout.strip().endswith("OK"))
+
 print("\n" + ("ALL GOOD" if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)

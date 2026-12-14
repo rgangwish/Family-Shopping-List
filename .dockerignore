@@ -11,3 +11,12 @@ __pycache__/
 tests/__pycache__/
 *.corrupt
 windows/pin.txt
+# v43: never ship history / dev files in the image
+.git/
+.github/
+tests/*
+!tests/fixtures/
+docs/
+windows/
+linux/
+*.md

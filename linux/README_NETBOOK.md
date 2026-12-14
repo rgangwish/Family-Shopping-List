@@ -105,7 +105,7 @@ Afterwards stop the Windows copy (`windows\server_beenden.bat`, remove the autos
 | Restart | `sudo systemctl restart einkaufsliste` |
 | Change PIN | `sudo nano /etc/einkaufsliste.env` → restart |
 | Backups | `/opt/einkaufsliste/shopping/backups/` (nightly 03:30, 14 kept) |
-| Pull a backup to the laptop | `scp tom@einkauf:/opt/einkaufsliste/shopping/backups/*.zip .` |
+| Pull a backup to the laptop | backups are owner-only (v43), so export via sudo: `ssh tom@einkauf 'sudo cp /opt/einkaufsliste/shopping/backups/*.zip ~ && sudo chown tom ~/*.zip && chmod 600 ~/*.zip'` then `scp tom@einkauf:'*.zip' .` |
 | Invite someone outside the family | see section 10 – `sudo tailscale funnel --bg 8000` once, then use the **/invite** page |
 
 ## 8. Troubleshooting

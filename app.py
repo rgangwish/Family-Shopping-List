@@ -507,7 +507,7 @@ class H(BaseHTTPRequestHandler):
             form = urllib.parse.parse_qs(self.rfile.read(n).decode("utf-8", "replace"))
             pin = (form.get("pin") or [""])[0]
             if self._throttled(): return
-            if hmac.compare_digest(pin, APP_PIN):
+            if hmac.compare_digest(pin.encode("utf-8"), APP_PIN.encode("utf-8")):
                 auth_ok(self._client())
                 self.send_response(303)
                 self.send_header("Location", "/")
@@ -556,7 +556,7 @@ class H(BaseHTTPRequestHandler):
         if self._throttled(): return
         try: pin = str(self._body().get("pin", ""))[:64]
         except BadRequest: pin = ""
-        if hmac.compare_digest(pin, APP_PIN):
+        if hmac.compare_digest(pin.encode("utf-8"), APP_PIN.encode("utf-8")):
             auth_ok(self._client()); self._new_token = sessions.mint(self.headers.get("User-Agent", ""))
             b = json.dumps({"token": self._new_token}).encode()
             self.send_response(200)
@@ -1046,12 +1046,16 @@ class H(BaseHTTPRequestHandler):
         self._json({"error": "not found"}, 404)
 
     def log_message(self, fmt, *a):
+        self.log_line(fmt % a)
+
+    @staticmethod
+    def log_line(text):
         path = os.path.join(DATA_ROOT, "access.log")
         try:
             if os.path.exists(path) and os.path.getsize(path) > 1_000_000:
                 os.replace(path, path + ".1")          # keep one rotated copy
             with open(path, "a", encoding="utf-8", errors="replace") as f:
-                line = re.sub(r"\?[^ \"]*", "?…", fmt % a)          # strip query strings: PINs / tunnelled bodies never hit the log
+                line = redact_log_line(text)
                 f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + line[:300] + "\n")
         except OSError:
             pass
@@ -1062,13 +1066,19 @@ if __name__ == "__main__":
     if DEMO:
         import demo; demo.seed()
         print("DEMO MODE: sample household in demo_data/ (delete the folder to reset), no PIN, no network jobs")
-    print(f"Einkaufsliste on http://0.0.0.0:{port}" + ("  [PIN protected]" if APP_PIN else "  [WARNING: no PIN – anyone on the network can edit. Set APP_PIN=1234]"))
+    host = bind_address(APP_PIN, DEMO)
+    if APP_PIN: status = "  [PIN protected]"
+    elif DEMO: status = "  [demo – no PIN]"
+    elif host in ("127.0.0.1", "localhost", "::1"): status = "  [no APP_PIN -> localhost only. Set APP_PIN=<4-32 chars> to allow phones on the network]"
+    else: status = "  [WARNING: no PIN and BIND set – anyone who can reach this port can read and edit everything]"
+    print(f"Einkaufsliste on http://{host}:{port}" + status)
     if os.environ.get("SL_NO_BACKGROUND") != "1":     # tests start the server without network jobs
         threading.Thread(target=scheduler, daemon=True).start()
         threading.Thread(target=nightly_backup, daemon=True).start()
     else:
         print("background jobs disabled (SL_NO_BACKGROUND=1)")
     class Server(ThreadingHTTPServer):
+        address_family = socket.AF_INET6 if ":" in host else socket.AF_INET   # BIND=:: / fd7a:… work too (v43 review)
         daemon_threads = True
         request_queue_size = 32
         _slots = threading.BoundedSemaphore(int(os.environ.get("SL_MAX_WORKERS", "24")))   # v42: bounded worker pool – no thread per connection without limit
@@ -1089,5 +1099,5 @@ if __name__ == "__main__":
             if issubclass(et, (TimeoutError, ConnectionError, BrokenPipeError, socket.timeout)):
                 print(f"connection dropped ({client_address[0]}): {et.__name__}"); return
             super().handle_error(request, client_address)
-    Server(("0.0.0.0", port), H).serve_forever()
+    Server((host, port), H).serve_forever()
 

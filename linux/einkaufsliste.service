@@ -11,6 +11,8 @@ WorkingDirectory=/opt/einkaufsliste/shopping
 EnvironmentFile=/etc/einkaufsliste.env
 # unbuffered: the app's messages (weekly fetch, errors) must reach journalctl immediately, not when a buffer fills
 Environment=PYTHONUNBUFFERED=1
+# v43: everything the app writes (profiles, sessions, logs, backups) is readable by the service user only
+UMask=0077
 ExecStart=/usr/bin/python3 /opt/einkaufsliste/shopping/app.py
 Restart=always
 RestartSec=5
