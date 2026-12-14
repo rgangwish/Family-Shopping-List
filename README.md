@@ -72,7 +72,8 @@ then open http://localhost:8000 (sample household, fake catalog, no PIN, nothing
 
 ```bash
 git clone https://github.com/rgangwish/Family-Shopping-List.git && cd Family-Shopping-List
-APP_PIN=1234 python3 app.py          # http://localhost:8000
+python3 app.py                       # http://localhost:8000 – without a PIN the app listens on localhost only
+APP_PIN=choose-your-own python3 app.py   # with a PIN (4–32 characters) it also answers phones on your network
 ```
 
 Open it, enter the PIN, go to **Settings → Location** and type your postcode (several comma-separated postcodes
@@ -88,8 +89,15 @@ No dependencies beyond the Python standard library. Tested on Python 3.10–3.13
   put your PIN into `windows\pin.txt`).
 - **Phones:** open the address, enter the PIN, "Add to Home Screen". `/setup` shows this with QR codes.
 
-Environment variables: `APP_PIN` (required for anything beyond localhost), `PORT` (8000), `HOME_ZIPS` (seed postcode
-for new profiles), `SL_INVITE_ONLY=1` (guests from the internet only via invite link), `PUBLIC_URL`, `DONATE_URL`.
+Environment variables: `APP_PIN` (4–32 characters; without it the server binds to `127.0.0.1` only), `BIND`
+(listen address, default `0.0.0.0` with a PIN / `127.0.0.1` without – set it explicitly if you know what you are doing),
+`PORT` (8000), `HOME_ZIPS` (seed postcode for new profiles), `SL_INVITE_ONLY=1` (guests from the internet only via
+invite link), `PUBLIC_URL`, `DONATE_URL`.
+
+**Trust boundary.** The app speaks plain HTTP. On a home LAN that means anyone on the same Wi-Fi can read the traffic;
+the PIN stops them from *using* the app, not from sniffing it. Tailscale Serve adds HTTPS for the tailnet address only –
+it does **not** shield port 8000 on the LAN. If the box also sits on a LAN you do not fully trust, set
+`BIND=<tailscale-ip>` (or `BIND=127.0.0.1` and let `tailscale serve` proxy to it) and/or firewall the port.
 
 ### Update
 
@@ -135,9 +143,23 @@ v41 is a hardening release after an external code review (`docs/RELEASE_v41.md`,
 
 ```
 docker build -t einkaufsliste .
-docker run -d -p 8000:8000 -e APP_PIN=1234 -v einkaufsliste-data:/data einkaufsliste
+PIN=$(openssl rand -hex 6); echo "PIN: $PIN"      # keep it – it is not stored anywhere else
+docker run -d -p 127.0.0.1:8000:8000 -e APP_PIN="$PIN" -v einkaufsliste-data:/data einkaufsliste
 ```
-All mutable data (profiles, backups, catalog, secrets) lives in `/data` (`DATA_DIR`). CI runs the test suites on every push (`.github/workflows/ci.yml`).
+This publishes the port on the host's loopback only – the usual setup behind a reverse proxy, Tailscale or a VPN.
+Use `-p 8000:8000` to serve the LAN directly; then the PIN is the only barrier, so do it only on a network you trust and
+keep the host firewalled from the internet. Without `APP_PIN` the container binds to its own loopback and is unreachable
+on purpose (`DEMO=1` is the exception). All mutable data (profiles, backups, catalog, secrets) lives in `/data`
+(`DATA_DIR`), created owner-only (umask 077) by the unprivileged `einkauf` user inside the image – if you bind-mount a
+host directory instead of a volume, `chown` it to that uid (`docker run --rm einkaufsliste id -u einkauf`) and keep it
+`chmod 700`. Off-host backups (`BACKUP_TARGET`) contain the whole household: restrict who can read the target, or point
+it at an encrypted location (e.g. `rclone` crypt remote).
+
+Supply chain: no pip dependencies; the base image is pinned by digest and Dependabot (`.github/dependabot.yml`) opens a
+PR when a newer `python:3.12-slim` or action version appears. CI (`.github/workflows/ci.yml`) runs the test suites on
+every push and, on `main`, builds the image, writes an SPDX SBOM (artifact `sbom`) and runs a Trivy scan for
+HIGH/CRITICAL OS/Python CVEs (informational, visible in the job log). Vendored code: `vendor/qrcode` (python-qrcode,
+BSD) – the only third-party Python in the tree.
 
 ## Operations on a small Linux box
 `linux/install.sh` is idempotent, installs `tesseract-ocr tesseract-ocr-deu python3-pil` for receipt scanning (optional – the button simply disappears without them), restarts the service, and also sets up: unattended security updates (reboot 04:30 if needed), a weekly reboot (Sun 04:30), and a daily off-device backup timer — put a target in `/etc/einkaufsliste.env`, e.g. `BACKUP_TARGET=user@nas:/backups/einkaufsliste`, `/media/usb/einkaufsliste`, `taildrop:my-laptop` or `rclone:gdrive:einkaufsliste`.

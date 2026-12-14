@@ -334,7 +334,7 @@ CACHE_FILE = "offers_cache.json"
 # small villages – add the towns you actually drive to).
 DEFAULT_ZIPS = ",".join(z for z in re.split(r"[,\s;]+", os.environ.get("HOME_ZIPS", os.environ.get("ZIPS", ""))) if re.fullmatch(r"\d{5}", z))
 SETTINGS_FILE = "settings.json"
-APP_VERSION = "42"
+APP_VERSION = "43"
 
 
 def load_settings():
@@ -527,3 +527,17 @@ def tracked(key, fn, *a, **k):
         health_fail(key, e); raise
 
 
+def redact_log_line(line):
+    """Access-log hygiene: no query strings (PINs, tunnelled bodies) and no bearer tokens in paths – an invite code in
+    /join/<code> is a live credential until redeemed (v43, external review)."""
+    line = re.sub(r"\?[^ \"]*", "?…", line)
+    return re.sub(r"(/join/)[^ \"/?#]+", r"\1[redacted]", line)
+
+
+def bind_address(app_pin, demo, env=None):
+    """Where to listen. Without a PIN the app is unauthenticated, so it must not be reachable from the network by
+    accident: loopback only (v43, external review). A PIN – or DEMO=1 – enables all interfaces; BIND overrides either way."""
+    env = os.environ if env is None else env
+    explicit = (env.get("BIND") or "").strip()
+    if explicit: return explicit
+    return "0.0.0.0" if (app_pin or demo) else "127.0.0.1"

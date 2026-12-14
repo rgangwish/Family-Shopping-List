@@ -1,5 +1,28 @@
 # Einkaufsliste Großlittgen – how to run
 
+## v43 – Härtung nach externem Quellcode-Review (Dezember 2026)
+
+Befunde eines externen Reviews des öffentlichen Repos (Stand 5bb296c). Keiner betrifft ein konkret ausgenutztes Problem, alle
+betreffen Standardwerte, die *andere* Installationen unsicher machen könnten.
+
+- **Ohne `APP_PIN` nur noch localhost.** Ein Server ohne PIN lauschte bisher auf allen Schnittstellen – jeder im WLAN
+  konnte lesen und ändern. Jetzt: ohne PIN `127.0.0.1`, mit PIN (oder `DEMO=1`) wie gewohnt `0.0.0.0`; `BIND=` überschreibt
+  explizit. Startmeldung sagt klar, was gilt.
+- **PIN-Regel im Installer:** 4–32 Zeichen, keine Leerzeichen; leer wird nicht mehr akzeptiert. Längere Passphrasen sind
+  erlaubt (die App vergleicht beliebige Zeichenketten).
+- **Einladungs-Codes nicht mehr im access.log:** `/join/<code>` wird als `/join/[redacted]` protokolliert (auch mit Query).
+  Wer vor v43 Einladungen verschickt hat und das Log mit anderen Konten geteilt hat: offene Einladungen neu erzeugen.
+- **Dateirechte:** `UMask=0077` im systemd-Dienst, `os.umask(0o077)` beim Start (POSIX), Installer setzt bestehende
+  Datenordner auf owner-only. Windows unverändert.
+- **Lieferkette:** `.git`, Tests, Doku nicht mehr im Docker-Image; Basis-Image per Digest gepinnt + Dependabot (Docker und
+  Actions, wöchentlich); CI mit `permissions: contents: read`; auf `main` zusätzlich SBOM (SPDX) und Trivy-Scan
+  (informativ). Docker-Beispiele: zufällige PIN, Port nur auf `127.0.0.1` veröffentlicht.
+- **Doku:** Vertrauensgrenze (HTTP im LAN, Tailscale Serve schützt den LAN-Port nicht), Backup-Ziel absichern.
+- CSP ohne `unsafe-inline` bleibt eigener Schritt (Plan in `docs/RELEASE_v41.md`).
+
+Tests: `bind_address`, `redact_log_line`, Installer-PIN-Schleife (echte bash), e2e: Einladungs-Code taucht nicht im Log auf,
+Dateirechte owner-only.
+
 ## In Arena (now)
 Use the live preview panel named "Shopping list" (port 8000). Use its "open in new tab"
 button to get it as a normal browser tab. Do NOT open index.html from the file list –

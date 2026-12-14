@@ -1,0 +1,9 @@
+# v43: keeps the pinned base image digest and the CI actions current – one small PR per update, CI runs on it.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }

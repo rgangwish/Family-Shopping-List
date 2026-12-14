@@ -509,8 +509,18 @@ def api_tests(base, app):
     check("workers recover after idle connections close", bw.get("/")[0] == 200)
 
     print("\n[logging]")
-    log = open(os.path.join(app, "access.log")).read()
+    bw.get("/join/TEST-INVITE-CODE-9f8e7d")                      # v43: a bearer invite code must never land in the log
+    bw.get("/join/TEST-INVITE-CODE-9f8e7d?x=1")
+    time.sleep(0.2)
+    lp = os.path.join(app, "access.log")
+    log = open(lp).read()
     check("no PINs / payloads in access.log", "1111" not in log and "4242" not in log and "data=" not in log)
+    check("invite code redacted in access.log", "TEST-INVITE-CODE" not in log and "/join/[redacted]" in log)
+    check("ordinary paths still logged", "/api/items" in log or "/api/auth" in log)
+    if os.name == "posix":
+        check("access.log is owner-only (umask)", (os.stat(lp).st_mode & 0o077) == 0, oct(os.stat(lp).st_mode))
+        hp = os.path.join(app, "profiles", "home", "items.json")
+        if os.path.exists(hp): check("data files are owner-only (umask)", (os.stat(hp).st_mode & 0o077) == 0, oct(os.stat(hp).st_mode))
 
 
 # ---------------------------------------------------------------- UI tests (Playwright, optional)
