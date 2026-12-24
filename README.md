@@ -118,6 +118,7 @@ would, at low volume (one catalogue refresh per postcode per ~20 hours):
 | Open Food Facts | barcode → product name | ODbL |
 | clever-tanken.de | fuel price near you | one request per day |
 | Idealo / Geizhals / Google Shopping | online price comparison | **deep links only** – nothing is fetched |
+| PriceInfo (Germany) | pack lookup for a valid EAN-13, including scans saved as "EAN …" | **deep link only** – sends the digits when clicked |
 | GeoNames postcode table (`data/plz.csv`) | postcode → place/coordinates | CC BY 4.0 |
 
 Prices shown are **without guarantee** – the shelf price always wins. If you run this for more than a household,

@@ -28,6 +28,27 @@ html = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
 if shutil.which("node"):
     r = subprocess.run(["node", "--check", os.path.join(ROOT, "static", "app.js")], capture_output=True, text=True)
     check("js syntax (node --check)", r.returncode == 0, r.stderr[:200])
+
+    # Exercise link generation without a DOM or any requests.
+    links = js[js.index("const CMP_SITES="):js.index("function openDrawer(")]
+    probe = """
+const assert = require('assert').strict;
+const t = key => key;
+for (const code of ['4897098686980', '0036000291452']) {
+  const links = cmpLinks({name: 'EAN ' + code});
+  assert.equal(links, cmpLinks({name: code}));
+  assert.equal(links.split(code).length - 1, 4);
+  assert.ok(links.includes('https://de.priceinfo.eu/search?q=' + code + '"'));
+  assert.ok(!links.includes('EAN%20'));
+}
+for (const name of ['EAN 4897098686981', '0000000000000', 'EAN 1234', 'Box 4897098686980']) {
+  assert.equal(cmpLinks({name}).split('<a ').length - 1, 3);
+}
+const custom = cmpLinks({name: 'EAN 4897098686980', query: 'A & B -C'});
+assert.ok(custom.includes('A%20%26%20B"') && !custom.includes('4897098686980'));
+"""
+    r = subprocess.run(["node", "-"], input=links + probe, capture_output=True, text=True, encoding="utf-8")
+    check("comparison links for unknown scans", r.returncode == 0, r.stderr[:200])
 else:
     print("  skip js syntax (node not installed)")
 
