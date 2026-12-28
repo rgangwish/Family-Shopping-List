@@ -5,7 +5,7 @@
 #   (publish on the LAN with -p 8000:8000 only behind a firewall / VPN)
 #   demo:  docker run --rm -p 127.0.0.1:8000:8000 -e DEMO=1 einkaufsliste
 # Base image pinned by digest; Dependabot (.github/dependabot.yml) opens a PR when a newer 3.12-slim is published.
-FROM python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 WORKDIR /app
 COPY . /app
 RUN useradd --system --home /app einkauf && mkdir -p /data && chown -R einkauf:einkauf /app /data
